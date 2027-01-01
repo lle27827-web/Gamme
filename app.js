@@ -59,10 +59,11 @@ async function recognizeSource(source,auto=false){
    updateBoardFromPlacement(placement);return;
   }
   const changed=placement!==lastRecognizedPlacement;
+  if(lastRecognizedPlacement&&changed){turn=turn==="w"?"b":"w";$("turn").value=turn;}
   updateBoardFromPlacement(placement);
-  const castling=recognizerModule.inferCastling(placement);
+  castling=recognizerModule.inferCastling(placement)||"-";
   const base=recognizerModule.placementToFen(placement,turn);
-  const fields=base.split(/\\s+/);fields[1]=turn;fields[2]=castling||"-";fields[3]="-";fields[4]="0";fields[5]="1";
+  const fields=base.split(/\s+/);fields[1]=turn;fields[2]=castling;fields[3]="-";fields[4]="0";fields[5]="1";
   $("fen").value=fields.join(" ");
   lastRecognizedPlacement=placement;
   $("recognitionStatus").textContent="Đã nhận diện · độ tin cậy "+Math.round(result.meanConfidence*100)+"%";
