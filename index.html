@@ -2,14 +2,14 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101820"><meta name="description" content="Trợ lý cờ vua trên trình duyệt: nhập ảnh bàn cờ, chỉnh vị trí và phân tích bằng engine.">
+<meta name="theme-color" content="#101820"><meta name="description" content="AI nhận diện bàn cờ từ ảnh và chia sẻ màn hình, phân tích nước đi cho cả hai bên.">
 <link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css">
-<title>Chess AI · Trợ lý cờ vua</title>
+<title>Chess AI · Phân tích từ hình ảnh</title>
 </head>
 <body>
 <header><div class="brand">♞ <span>CHESS AI</span></div><span class="tag">WEB PROTOTYPE</span></header>
 <main>
-<section class="intro"><p class="eyebrow">TRỢ LÝ CỜ VUA</p><h1>Phân tích thế cờ<br><em>ngay trên trình duyệt.</em></h1><p class="sub">Tải ảnh hoặc chia sẻ màn hình để AI nhận diện và tìm nước đi tốt nhất.</p></section>
+<section class="intro"><p class="eyebrow">TRỢ LÝ CỜ VUA</p><h1>Phân tích lại hai bên<br><em>ngay trên trình duyệt.</em></h1><p class="sub">Tải ảnh hoặc chia sẻ màn hình để AI nhận diện và tìm nước đi tốt nhất.</p></section>
 <section class="panel">
 <div class="section-head"><div><small>01 / ẢNH BÀN CỜ</small><h2>Đưa bàn cờ vào</h2></div></div>
 <div class="capture-actions"><label class="upload" for="imageInput"><span class="upload-icon">＋</span><strong>Chọn ảnh bàn cờ</strong><span>PNG, JPG, WEBP · Ảnh chụp màn hình</span></label><button id="shareScreen" class="primary share-button">▣ Chia sẻ màn hình</button></div><p class="hint" id="screenSupportStatus" role="status">Đang kiểm tra khả năng chia sẻ màn hình của trình duyệt…</p><input id="imageInput" type="file" accept="image/*" hidden>
@@ -18,16 +18,15 @@
 <div id="imageWrap" class="image-wrap" hidden><img id="preview" alt="Ảnh bàn cờ đã chọn"><button id="clearImage" class="quiet">Xóa ảnh</button></div>
 <div class="recognition-bar"><button id="recognizeBoard" class="primary">✦ Nhận diện bàn cờ</button><span id="recognitionStatus" class="status" role="status">Chờ nhận diện</span></div><p class="hint" id="recognitionNote">AI nhận diện bàn cờ từ ảnh hoặc khung hình màn hình. Xác nhận lượt đi ban đầu một lần để bật phân tích tự động.</p>
 </section>
-<section class="panel">
-<div class="section-head"><div><small>02 / VỊ TRÍ</small><h2>Kiểm tra bàn cờ</h2></div><button id="resetBoard" class="quiet">Vị trí ban đầu</button></div>
-<div class="board-layout"><div id="board" class="board" aria-label="Bàn cờ có thể chỉnh sửa"></div><div class="board-help"><b>Chỉnh quân cờ</b><p>Chọn một quân ở danh sách, sau đó chạm vào ô muốn đặt. Chọn ô trống để xóa quân.</p><div id="piecePicker" class="picker"></div><label class="turn-label">Lượt đi<select id="turn"><option value="w">Trắng</option><option value="b">Đen</option></select></label><label class="scan-toggle"><input id="turnConfirmed" type="checkbox"> Tôi xác nhận bên đang tới lượt là lựa chọn ở trên</label></div></div>
-<label class="field-label" for="fen">FEN</label><textarea id="fen" rows="3" spellcheck="false"></textarea><div class="actions"><button id="applyFen" class="secondary">Nạp FEN</button><button id="copyFen" class="secondary">Sao chép FEN</button></div>
-<p class="hint">Ảnh tĩnh không thể xác định lượt đi, quyền nhập thành hoặc lịch sử bắt tốt qua đường. Hãy xác nhận lượt đi; nếu ván cờ đã có nhập thành hoặc bắt tốt qua đường, hãy chỉnh FEN đầy đủ trước khi phân tích.</p>
+<section class="panel position-panel">
+<div class="section-head"><div><small>02 / NHẬN DIỆN THẾ CỜ</small><h2>Vị trí AI đã đọc</h2></div><span class="status">64 ô · quân Trắng và Đen</span></div>
+<p class="hint">Ảnh bạn tải lên là ảnh tham chiếu ban đầu. AI đọc từng ô và loại quân, sau đó đối chiếu các khung hình chia sẻ màn hình để phát hiện nước đi mới. Không cần nhập quân hoặc chỉnh bàn cờ thủ công.</p>
+<div id="positionSummary" class="position-summary">Chưa có vị trí được nhận diện. Hãy tải ảnh bàn cờ trước.</div>
 </section>
 <section class="panel">
-<div class="section-head"><div><small>03 / PHÂN TÍCH</small><h2>Gợi ý nước đi</h2></div><span id="engineState" class="status">Engine chưa chạy</span></div>
+<div class="section-head"><div><small>03 / PHÂN TÍCH HAI BÊN</small><h2>Nước đi tốt nhất</h2></div><span id="engineState" class="status">Engine chưa chạy</span></div>
 <div class="engine-controls"><label>Độ sâu<select id="depth"><option value="10">Nhanh · 10</option><option value="14" selected>Cân bằng · 14</option><option value="18">Sâu · 18</option></select></label><button id="analyze" class="primary">Phân tích thế cờ</button></div>
-<div id="analysis" class="analysis"><span class="muted">Nước đi tốt nhất và đánh giá của Stockfish sẽ hiển thị ở đây.</span></div>
+<div id="analysis" class="analysis"><span class="muted">AI sẽ hiển thị nước đi tốt nhất và đánh giá riêng cho cả Trắng lẫn Đen.</span></div>
 <p class="hint">Engine chạy trên thiết bị của bạn. Lần đầu có thể cần tải engine từ CDN; tốc độ phụ thuộc thiết bị và trình duyệt.</p>
 </section>
 <section class="panel voice-panel"><div><small>04 / TRỢ NĂNG</small><h2>Đọc kết quả</h2><p class="sub">Đọc gợi ý bằng giọng nói tiếng Việt của thiết bị.</p></div><button id="speak" class="secondary">Đọc kết quả</button></section>
