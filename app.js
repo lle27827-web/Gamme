@@ -43,7 +43,7 @@ async function loadRecognizer(){
  });
  return recognizer;
 }
-function placementOnly(fen){return fen.split(/\\s+/)[0]}
+function placementOnly(fen){return fen.split(/\s+/)[0]}
 function updateBoardFromPlacement(placement){
  const parsed=parseFen(placement+" "+turn+" - - 0 1");
  squares=parsed.board;render();
@@ -154,7 +154,7 @@ $("turnConfirmed").onchange=()=>{
  if($("turnConfirmed").checked){
   turn=$("turn").value;
   if(lastRecognizedPlacement){
-   const fields=$("fen").value.trim().split(/\\s+/);
+   const fields=$("fen").value.trim().split(/\s+/);
    if(fields.length>=4){
     fields[1]=turn;fields[2]="-";fields[3]="-";$("fen").value=fields.join(" ");
     lastTrustedFen=$("fen").value;
