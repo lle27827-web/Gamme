@@ -19,4 +19,4 @@ The web page's JavaScript and ONNX model stop being dependable when Safari is ba
 4. Call `notifyBestMove(_:explanation:)` only after a valid new engine result. Request notification permission before starting the session.
 5. Test on a physical iPhone with the actual chess app, backgrounding, lock screen, thermal load, battery use, and interruptions.
 
-The callback currently captures and emits frames only. It does **not** yet recognize chess pieces or run Stockfish in the background. No background-analysis success is claimed until steps 1–5 are implemented and device-tested.
+The callback currently captures and emits frames only. It does **not** yet recognize chess pieces or run Stockfish in the background. The repository has no Xcode project, signed iOS build, bundled native recognition model, or native UCI engine. This environment cannot compile/sign an iOS app or validate ScreenCaptureKit on a physical iPhone. Do not treat background analysis as implemented.
