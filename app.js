@@ -33,7 +33,7 @@ async function loadRecognizer(){
  recognizerModule=mod;
  recognizer=mod.createRecognizer({
   modelUrl:"https://cdn.jsdelivr.net/npm/@scoriiu/fenshot@0.1.6/model/chess-tiles-v2.onnx",
-  wasmPaths:"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/"
+  wasmPaths:"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.26.0/dist/"
  });
  return recognizer;
 }
@@ -99,7 +99,7 @@ $("recognizeBoard").onclick=async()=>{
  }else{$("recognitionNote").textContent="Hãy tải ảnh bàn cờ hoặc bắt đầu chia sẻ màn hình trước."}
 };
 
-function startEngine(){if(engine)return Promise.resolve();return new Promise((resolve,reject)=>{try{const code='importScripts("https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js");';const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));engine=new Worker(url);let timer=setTimeout(()=>reject(Error("Engine khởi động quá lâu. Hãy thử tải lại trang.")),20000);engine.onmessage=e=>{const line=String(e.data);if(line==="uciok"){clearTimeout(timer);resolve()}if(line.startsWith("info depth")){const m=line.match(/depth (\d+).*?score (cp|mate) (-?\d+).*? pv ([a-h][1-8][a-h][1-8][qrbn]?)/);if(m)$("analysis").innerHTML='<div class="eval">Độ sâu '+m[1]+' · '+(m[2]==="mate"?"Chiếu hết trong "+m[3]:"Đánh giá "+(Number(m[3])/100).toFixed(2))+'</div><div class="best">'+m[4]+'</div><div class="muted">Nước đi tốt nhất tạm thời (UCI)</div>'}if(line.startsWith("bestmove")){const m=line.match(/bestmove (\S+)/);if(m){lastResult=m[1];$("analysis").insertAdjacentHTML("beforeend",'<p class="eval">Kết quả cuối: <b>'+m[1]+'</b></p>');$("analyze").disabled=false;$("engineState").textContent="Phân tích xong"}}};engine.onerror=()=>{clearTimeout(timer);reject(Error("Không tải được engine từ CDN."))};engine.postMessage("uci")}catch(e){reject(e)}})}
+function startEngine(){if(engine)return Promise.resolve();return new Promise((resolve,reject)=>{try{const code='importScripts("https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js");';const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));engine=new Worker(url);let timer=setTimeout(()=>reject(Error("Engine khởi động quá lâu. Hãy thử tải lại trang.")),20000);engine.onmessage=e=>{const line=String(e.data);if(line==="uciok"){clearTimeout(timer);resolve()}if(line.startsWith("info depth")){const m=line.match(/depth (\d+).*?score (cp|mate) (-?\d+).*? pv ([a-h][1-8][a-h][1-8][qrbn]?)/);if(m)$("analysis").innerHTML='<div class="eval">Độ sâu '+m[1]+' · '+(m[2]==="mate"?"Chiếu hết trong "+m[3]:"Đánh giá "+(Number(m[3])/100).toFixed(2))+'</div><div class="best">'+m[4]+'</div><div class="muted">Nước đi tốt nhất tạm thời (tọa độ ô)</div>'}if(line.startsWith("bestmove")){const m=line.match(/bestmove (\S+)/);if(m){lastResult=m[1];$("analysis").insertAdjacentHTML("beforeend",'<p class="eval">Nước đi tốt nhất (ô đi → ô đến): <b>'+m[1]+'</b></p>');$("analyze").disabled=false;$("engineState").textContent="Phân tích xong"}}};engine.onerror=()=>{clearTimeout(timer);reject(Error("Không tải được engine từ CDN."))};engine.postMessage("uci")}catch(e){reject(e)}})}
 $("analyze").onclick=analyzePosition;
 $("speak").onclick=()=>{
  if(!lastResult){alert("Chưa có kết quả phân tích.");return}
