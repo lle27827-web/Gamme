@@ -2,3 +2,5 @@
 .capture-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch}.share-button{min-height:130px;font-weight:800}.screen-panel{margin-top:14px;padding:14px;background:#0e1820;border:1px solid var(--line);border-radius:12px}.screen-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.screen-head .actions{margin:0}.screen-panel video{display:block;width:100%;max-height:420px;object-fit:contain;background:#05090c;border-radius:8px}@media(max-width:700px){.capture-actions{grid-template-columns:1fr}.share-button{min-height:52px}.screen-head{align-items:flex-start;flex-direction:column}.screen-head .actions{width:100%;flex-wrap:wrap}}
 
 .scan-toggle{display:flex;align-items:center;gap:9px;margin-top:13px;color:var(--text);font-size:13px}.scan-toggle input{width:18px;height:18px;accent-color:var(--gold)}
+
+.recognition-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px}.recognition-bar .primary{min-height:46px}.recognition-bar .status{line-height:1.4}
