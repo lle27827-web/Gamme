@@ -9,7 +9,7 @@ function render(){const b=$("board");b.innerHTML="";squares.forEach((p,i)=>{cons
 let selectedSquare=-1;
 function picker(){const p=$("piecePicker");p.innerHTML="";["K","Q","R","B","N","P","k","q","r","b","n","p","."].forEach(x=>{const bt=document.createElement("button");bt.textContent=x==="."?"⌫":glyph[x];bt.title=x==="."?"Xóa ô":x;bt.onclick=()=>{selectedPiece=x;[...p.children].forEach(c=>c.style.outline="");bt.style.outline="2px solid #e8bd70"};p.append(bt)});p.firstChild.click()}
 function setFen(v){const x=parseFen(v);squares=x.board;turn=x.turn;castling=x.castling;$("turn").value=turn;render()}
-$("turn").onchange=e=>{turn=e.target.value;$("turnConfirmed").checked=false;render()};$("applyFen").onclick=()=>{try{setFen($("fen").value);$("recognitionNote").textContent="Đã nạp FEN. Hãy xác nhận vị trí và quyền nhập thành trước khi phân tích."}catch(e){alert(e.message)}};
+$("turn").onchange=e=>{turn=e.target.value;$("turnConfirmed").checked=false;$("engineState").textContent="Chờ xác nhận lượt đi";render()};$("applyFen").onclick=()=>{try{setFen($("fen").value);$("recognitionNote").textContent="Đã nạp FEN. Hãy xác nhận vị trí và quyền nhập thành trước khi phân tích."}catch(e){alert(e.message)}};
 $("copyFen").onclick=async()=>{await navigator.clipboard.writeText(toFen());$("copyFen").textContent="Đã sao chép";setTimeout(()=>$("copyFen").textContent="Sao chép FEN",1300)};
 $("resetBoard").onclick=()=>setFen(initial);
 $("imageInput").onchange=async e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);$("preview").src=u;$("imageWrap").hidden=false;$("recognitionNote").textContent="Đã tải ảnh. Bắt đầu AI nhận diện bàn cờ…";await recognizeSource(f,false)};
@@ -78,7 +78,8 @@ async function recognizeSource(source,auto=false){
   $("recognitionNote").textContent="Đã nhận diện đủ 64 ô. Ảnh không xác định được lượt đi hoặc quyền nhập thành. Chọn bên đang tới lượt và xác nhận trước khi dùng gợi ý.";
   if(changed&&Date.now()-lastAutoAnalysisAt>2500){
    lastAutoAnalysisAt=Date.now();
-   analyzePosition();
+   if($("turnConfirmed").checked){analyzePosition();}
+   else{$("engineState").textContent="Đã nhận diện · chờ xác nhận lượt đi";$("analysis").textContent="Đã nhận diện thế cờ mới. Hãy xác nhận bên đang tới lượt một lần để cho phép phân tích tự động."}
   }
  }catch(err){
   $("recognitionStatus").textContent="Không tải được AI nhận diện";
@@ -121,6 +122,15 @@ $("recognizeBoard").onclick=async()=>{
 };
 
 function startEngine(){if(engine&&engineReady)return Promise.resolve();if(engine&& !engineReady){engine.terminate();engine=null}return new Promise((resolve,reject)=>{try{const code='importScripts("https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js");';const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));engine=new Worker(url);let timer=setTimeout(()=>reject(Error("Engine khởi động quá lâu. Hãy thử tải lại trang.")),20000);engine.onmessage=e=>{const line=String(e.data);if(line==="uciok"){engine.postMessage("isready")}if(line==="readyok"){clearTimeout(timer);engineReady=true;resolve()}if(line.startsWith("info depth")){const m=line.match(/depth (\d+).*?score (cp|mate) (-?\d+).*? pv ([a-h][1-8][a-h][1-8][qrbn]?)/);if(m)$("analysis").innerHTML='<div class="eval">Độ sâu '+m[1]+' · '+(m[2]==="mate"?"Chiếu hết trong "+m[3]:"Đánh giá "+(Number(m[3])/100).toFixed(2))+'</div><div class="best">'+m[4]+'</div><div class="muted">Nước đi tốt nhất tạm thời (tọa độ ô)</div>'}if(line.startsWith("bestmove")){const m=line.match(/bestmove (\S+)/);analysisBusy=false;if(m&&m[1]!=="(none)"&&!pendingAnalysisFen){lastResult=m[1];$("analysis").insertAdjacentHTML("beforeend","<p class='eval'>Nước đi tốt nhất (ô đi → ô đến): <b>"+m[1]+"</b></p>");$("analyze").disabled=false;$("engineState").textContent="Phân tích xong";notifyBestMove(m[1]);if(screenStream&&$("autoScan").checked)speakBestMove(m[1]);}if(pendingAnalysisFen)runPendingAnalysis();}};engine.onerror=()=>{clearTimeout(timer);engineReady=false;engine=null;reject(Error("Không tải được engine từ CDN."))};engine.postMessage("uci")}catch(e){reject(e)}})}
+$("turnConfirmed").onchange=()=>{
+ if($("turnConfirmed").checked){
+  turn=$("turn").value;
+  if(screenStream&&$("autoScan").checked&&lastRecognizedPlacement){
+   const fields=$("fen").value.trim().split(/\\s+/);
+   if(fields.length>=4){fields[1]=turn;fields[2]="-";fields[3]="-";$("fen").value=fields.join(" ");analyzePosition();}
+  }
+ }else{$("engineState").textContent="Chờ xác nhận lượt đi";}
+};
 $("analyze").onclick=analyzePosition;
 function speakBestMove(move){
  const spoken=move.length>=4
