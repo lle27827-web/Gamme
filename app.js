@@ -120,15 +120,20 @@ $("recognizeBoard").onclick=async()=>{
  }else{$("recognitionNote").textContent="Hãy tải ảnh bàn cờ hoặc bắt đầu chia sẻ màn hình trước."}
 };
 
-function startEngine(){if(engine&&engineReady)return Promise.resolve();if(engine&& !engineReady){engine.terminate();engine=null}return new Promise((resolve,reject)=>{try{const code='importScripts("https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js");';const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));engine=new Worker(url);let timer=setTimeout(()=>reject(Error("Engine khởi động quá lâu. Hãy thử tải lại trang.")),20000);engine.onmessage=e=>{const line=String(e.data);if(line==="uciok"){clearTimeout(timer);engineReady=true;engine.postMessage("isready");resolve()}if(line.startsWith("info depth")){const m=line.match(/depth (\d+).*?score (cp|mate) (-?\d+).*? pv ([a-h][1-8][a-h][1-8][qrbn]?)/);if(m)$("analysis").innerHTML='<div class="eval">Độ sâu '+m[1]+' · '+(m[2]==="mate"?"Chiếu hết trong "+m[3]:"Đánh giá "+(Number(m[3])/100).toFixed(2))+'</div><div class="best">'+m[4]+'</div><div class="muted">Nước đi tốt nhất tạm thời (tọa độ ô)</div>'}if(line.startsWith("bestmove")){const m=line.match(/bestmove (\\S+)/);analysisBusy=false;if(m&&m[1]!=="(none)"&&!pendingAnalysisFen){lastResult=m[1];$("analysis").insertAdjacentHTML("beforeend","<p class='eval'>Nước đi tốt nhất (ô đi → ô đến): <b>"+m[1]+"</b></p>");$("analyze").disabled=false;$("engineState").textContent="Phân tích xong";notifyBestMove(m[1]);}if(pendingAnalysisFen)runPendingAnalysis();}};engine.onerror=()=>{clearTimeout(timer);engineReady=false;engine=null;reject(Error("Không tải được engine từ CDN."))};engine.postMessage("uci")}catch(e){reject(e)}})}
+function startEngine(){if(engine&&engineReady)return Promise.resolve();if(engine&& !engineReady){engine.terminate();engine=null}return new Promise((resolve,reject)=>{try{const code='importScripts("https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js");';const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));engine=new Worker(url);let timer=setTimeout(()=>reject(Error("Engine khởi động quá lâu. Hãy thử tải lại trang.")),20000);engine.onmessage=e=>{const line=String(e.data);if(line==="uciok"){clearTimeout(timer);engineReady=true;engine.postMessage("isready");resolve()}if(line.startsWith("info depth")){const m=line.match(/depth (\d+).*?score (cp|mate) (-?\d+).*? pv ([a-h][1-8][a-h][1-8][qrbn]?)/);if(m)$("analysis").innerHTML='<div class="eval">Độ sâu '+m[1]+' · '+(m[2]==="mate"?"Chiếu hết trong "+m[3]:"Đánh giá "+(Number(m[3])/100).toFixed(2))+'</div><div class="best">'+m[4]+'</div><div class="muted">Nước đi tốt nhất tạm thời (tọa độ ô)</div>'}if(line.startsWith("bestmove")){const m=line.match(/bestmove (\S+)/);analysisBusy=false;if(m&&m[1]!=="(none)"&&!pendingAnalysisFen){lastResult=m[1];$("analysis").insertAdjacentHTML("beforeend","<p class='eval'>Nước đi tốt nhất (ô đi → ô đến): <b>"+m[1]+"</b></p>");$("analyze").disabled=false;$("engineState").textContent="Phân tích xong";notifyBestMove(m[1]);if(screenStream&&$("autoScan").checked)speakBestMove(m[1]);}if(pendingAnalysisFen)runPendingAnalysis();}};engine.onerror=()=>{clearTimeout(timer);engineReady=false;engine=null;reject(Error("Không tải được engine từ CDN."))};engine.postMessage("uci")}catch(e){reject(e)}})}
 $("analyze").onclick=analyzePosition;
+function speakBestMove(move){
+ const spoken=move.length>=4
+  ?move.slice(0,2)+" đến "+move.slice(2,4)+(move.length>4?" phong cấp thành "+({q:"hậu",r:"xe",b:"tượng",n:"mã"}[move[4]]||""):"")
+  :move;
+ if(!("speechSynthesis" in window))return;
+ const utterance=new SpeechSynthesisUtterance("Nước đi tốt nhất là "+spoken);
+ utterance.lang="vi-VN";utterance.rate=0.92;
+ speechSynthesis.cancel();speechSynthesis.speak(utterance);
+}
 $("speak").onclick=()=>{
  if(!lastResult){alert("Chưa có kết quả phân tích.");return}
- const spoken=lastResult.length>=4
-  ?lastResult.slice(0,2)+" đến "+lastResult.slice(2,4)+(lastResult.length>4?" phong cấp thành "+({q:"hậu",r:"xe",b:"tượng",n:"mã"}[lastResult[4]]||""):"")
-  :lastResult;
- const u=new SpeechSynthesisUtterance("Nước đi tốt nhất theo engine là "+spoken);
- u.lang="vi-VN";speechSynthesis.cancel();speechSynthesis.speak(u)
+ speakBestMove(lastResult)
 };
 picker();setFen(initial);checkScreenCaptureSupport();
 if("serviceWorker" in navigator)window.addEventListener("load",async()=>{try{pwaRegistration=await navigator.serviceWorker.register("./sw.js")}catch(e){console.warn("Service worker registration failed",e)}});
