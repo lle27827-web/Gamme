@@ -3,7 +3,8 @@ import Combine
 import CoreImage
 import CoreMedia
 import ScreenCaptureKit
-import UIKit
+import ImageIO
+import UniformTypeIdentifiers
 import UserNotifications
 
 /// Native full-display capture for the iOS 27+ companion target.
@@ -19,7 +20,6 @@ final class ScreenCaptureManager: NSObject, ObservableObject {
     private let picker = SCContentSharingPicker.shared
     private var stream: SCStream?
     private let frameQueue = DispatchQueue(label: "chess-ai.screen-frames", qos: .userInitiated)
-    private var lastFrameTime = Date.distantPast
 
     override init() {
         super.init()
@@ -136,19 +136,22 @@ extension ScreenCaptureManager: SCStreamOutput {
               CMSampleBufferIsValid(sampleBuffer),
               let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
 
-        let now = Date()
-        let shouldProcess = now.timeIntervalSince(lastFrameTime) >= 1.0
-        guard shouldProcess else { return }
-        lastFrameTime = now
-
         let image = CIImage(cvPixelBuffer: pixelBuffer)
         let context = CIContext()
         guard let cgImage = context.createCGImage(image, from: image.extent) else { return }
-        let jpeg = UIImage(cgImage: cgImage).jpegData(compressionQuality: 0.72)
-        guard let jpeg else { return }
+        let jpegData = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            jpegData,
+            UTType.jpeg.identifier as CFString,
+            1,
+            nil
+        ) else { return }
+        CGImageDestinationAddImage(destination, cgImage, [kCGImageDestinationLossyCompressionQuality: 0.72] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return }
+        let frameData = jpegData as Data
 
         Task { @MainActor in
-            self.onFrame?(jpeg)
+            self.onFrame?(frameData)
         }
     }
 }
