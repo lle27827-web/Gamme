@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>screen-capture</string>
+    </array>
+    <key>NSScreenCaptureUsageDescription</key>
+    <string>Chess AI cần chia sẻ màn hình do bạn chọn để nhận diện bàn cờ và phân tích nước đi.</string>
+</dict>
+</plist>
