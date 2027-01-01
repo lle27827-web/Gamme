@@ -9,14 +9,14 @@
 <body>
 <header><div class="brand">♞ <span>CHESS AI</span></div><span class="tag">WEB PROTOTYPE</span></header>
 <main>
-<section class="intro"><p class="eyebrow">TRỢ LÝ CỜ VUA</p><h1>Phân tích thế cờ<br><em>ngay trên trình duyệt.</em></h1><p class="sub">Tải ảnh bàn cờ, kiểm tra vị trí, rồi yêu cầu engine tìm nước đi tốt.</p></section>
+<section class="intro"><p class="eyebrow">TRỢ LÝ CỜ VUA</p><h1>Phân tích thế cờ<br><em>ngay trên trình duyệt.</em></h1><p class="sub">Tải ảnh hoặc chia sẻ màn hình để AI nhận diện và tìm nước đi tốt nhất.</p></section>
 <section class="panel">
 <div class="section-head"><div><small>01 / ẢNH BÀN CỜ</small><h2>Đưa bàn cờ vào</h2></div></div>
 <div class="capture-actions"><label class="upload" for="imageInput"><span class="upload-icon">＋</span><strong>Chọn ảnh bàn cờ</strong><span>PNG, JPG, WEBP · Ảnh chụp màn hình</span></label><button id="shareScreen" class="primary share-button">▣ Chia sẻ màn hình</button></div><p class="hint" id="screenSupportStatus" role="status">Đang kiểm tra khả năng chia sẻ màn hình của trình duyệt…</p><input id="imageInput" type="file" accept="image/*" hidden>
-<div id="screenPanel" class="screen-panel" hidden><div class="screen-head"><span id="screenState">Đang kết nối màn hình</span><div class="actions"><button id="captureFrame" class="secondary">Chụp ngay</button><button id="stopShare" class="quiet">Dừng chia sẻ</button></div></div><video id="screenVideo" autoplay playsinline muted></video><label class="scan-toggle"><input id="autoScan" type="checkbox" checked> Tự động nhận diện và phân tích mỗi 2,5 giây khi trang đang mở</label>
-<label class="scan-toggle"><input id="autoRead" type="checkbox" checked> Tự động đọc kết quả mới bằng giọng nói khi có thể</label><p class="hint" id="scanStatus">Đang chờ khung hình đầu tiên.</p><p class="hint">AI nhận diện và phân tích thế cờ mới khi trang còn hoạt động. Bạn xác nhận lượt đi ban đầu một lần; sau đó hệ thống tự theo dõi nước đi hợp lệ và phân tích lại. Bật đọc tự động để nghe kết quả mới, hoặc nhấn “Đọc kết quả”. iOS có thể tạm ngưng quét khi Safari xuống nền.</p></div>
+<div id="screenPanel" class="screen-panel" hidden><div class="screen-head"><span id="screenState">Đang kết nối màn hình</span><div class="actions"><button id="captureFrame" class="secondary">Chụp ngay</button><button id="stopShare" class="quiet">Dừng chia sẻ</button></div></div><video id="screenVideo" autoplay playsinline muted></video><label class="scan-toggle"><input id="autoScan" type="checkbox" checked> Tự động chụp, nhận diện và phân tích mỗi 2,5 giây</label>
+<label class="scan-toggle"><input id="autoRead" type="checkbox" checked> Tự động đọc kết quả mới bằng giọng nói khi có thể</label><p class="hint" id="scanStatus">Đang chờ khung hình đầu tiên.</p><p class="hint">Khung hình được xử lý bằng cùng bộ nhận diện ảnh tải lên. Kết quả nước đi và đánh giá xuất hiện ở mục “Gợi ý nước đi”. iOS có thể tạm ngưng quét khi Safari xuống nền.</p></div>
 <div id="imageWrap" class="image-wrap" hidden><img id="preview" alt="Ảnh bàn cờ đã chọn"><button id="clearImage" class="quiet">Xóa ảnh</button></div>
-<div class="recognition-bar"><button id="recognizeBoard" class="primary">✦ Nhận diện bàn cờ</button><span id="recognitionStatus" class="status" role="status">AI nhận diện chưa khởi động</span></div><p class="hint" id="recognitionNote">AI nhận diện ảnh chụp màn hình bàn cờ 2D. Sau khi nhận diện, xác nhận bên đang tới lượt để cho phép phân tích.</p>
+<div class="recognition-bar"><button id="recognizeBoard" class="primary">✦ Nhận diện bàn cờ</button><span id="recognitionStatus" class="status" role="status">Chờ nhận diện</span></div><p class="hint" id="recognitionNote">AI nhận diện bàn cờ từ ảnh hoặc khung hình màn hình. Xác nhận lượt đi ban đầu một lần để bật phân tích tự động.</p>
 </section>
 <section class="panel">
 <div class="section-head"><div><small>02 / VỊ TRÍ</small><h2>Kiểm tra bàn cờ</h2></div><button id="resetBoard" class="quiet">Vị trí ban đầu</button></div>
@@ -27,7 +27,7 @@
 <section class="panel">
 <div class="section-head"><div><small>03 / PHÂN TÍCH</small><h2>Gợi ý nước đi</h2></div><span id="engineState" class="status">Engine chưa chạy</span></div>
 <div class="engine-controls"><label>Độ sâu<select id="depth"><option value="10">Nhanh · 10</option><option value="14" selected>Cân bằng · 14</option><option value="18">Sâu · 18</option></select></label><button id="analyze" class="primary">Phân tích thế cờ</button></div>
-<div id="analysis" class="analysis"><span class="muted">Kết quả phân tích sẽ hiển thị ở đây.</span></div>
+<div id="analysis" class="analysis"><span class="muted">Nước đi tốt nhất và đánh giá của Stockfish sẽ hiển thị ở đây.</span></div>
 <p class="hint">Engine chạy trên thiết bị của bạn. Lần đầu có thể cần tải engine từ CDN; tốc độ phụ thuộc thiết bị và trình duyệt.</p>
 </section>
 <section class="panel voice-panel"><div><small>04 / TRỢ NĂNG</small><h2>Đọc kết quả</h2><p class="sub">Đọc gợi ý bằng giọng nói tiếng Việt của thiết bị.</p></div><button id="speak" class="secondary">Đọc kết quả</button></section>
