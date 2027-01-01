@@ -1,14 +1,14 @@
 const $=id=>document.getElementById(id);
 const glyph={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
 const initial="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-let squares=Array(64).fill(""),turn="w",selectedPiece="P",engine=null,lastResult="",latestFen=initial,recognizer=null,recognizerModule=null,recognitionBusy=false,lastRecognizedPlacement="",lastAutoAnalysisAt=0;
+let squares=Array(64).fill(""),turn="w",castling="KQkq",selectedPiece="P",engine=null,lastResult="",latestFen=initial,recognizer=null,recognizerModule=null,recognitionBusy=false,lastRecognizedPlacement="",lastAutoAnalysisAt=0;
 const files="abcdefgh";
-function parseFen(fen){const parts=fen.trim().split(/\s+/);if(parts.length<4)throw Error("FEN cần tối thiểu 4 trường.");const rows=parts[0].split("/");if(rows.length!==8)throw Error("FEN phải có 8 hàng.");const out=[];for(const row of rows){let count=0;for(const c of row){if(/[1-8]/.test(c)){count+=Number(c);for(let i=0;i<Number(c);i++)out.push("");}else if(glyph[c]){count++;out.push(c)}else throw Error("Ký tự FEN không hợp lệ.");}if(count!==8)throw Error("Mỗi hàng FEN phải có đúng 8 ô.");}return {board:out,turn:parts[1]==="b"?"b":"w"}}
-function toFen(){let rows=[];for(let r=0;r<8;r++){let s="",empty=0;for(let c=0;c<8;c++){const p=squares[r*8+c];if(!p)empty++;else{if(empty)s+=empty,empty=0;s+=p}}if(empty)s+=empty;rows.push(s)}return rows.join("/")+" "+turn+" KQkq - 0 1"}
+function parseFen(fen){const parts=fen.trim().split(/\s+/);if(parts.length<4)throw Error("FEN cần tối thiểu 4 trường.");const rows=parts[0].split("/");if(rows.length!==8)throw Error("FEN phải có 8 hàng.");const out=[];for(const row of rows){let count=0;for(const c of row){if(/[1-8]/.test(c)){count+=Number(c);for(let i=0;i<Number(c);i++)out.push("");}else if(glyph[c]){count++;out.push(c)}else throw Error("Ký tự FEN không hợp lệ.");}if(count!==8)throw Error("Mỗi hàng FEN phải có đúng 8 ô.");}return {board:out,turn:parts[1]==="b"?"b":"w",castling:parts[2]||"-"}}
+function toFen(){let rows=[];for(let r=0;r<8;r++){let s="",empty=0;for(let c=0;c<8;c++){const p=squares[r*8+c];if(!p)empty++;else{if(empty)s+=empty,empty=0;s+=p}}if(empty)s+=empty;rows.push(s)}return rows.join("/")+" "+turn+" "+castling+" - 0 1"}
 function render(){const b=$("board");b.innerHTML="";squares.forEach((p,i)=>{const el=document.createElement("button");el.className="square "+((Math.floor(i/8)+i%8)%2?"dark":"light")+(i===selectedSquare?" selected":"");el.type="button";el.textContent=glyph[p]||"";el.setAttribute("aria-label",files[i%8]+(8-Math.floor(i/8))+" "+(p||"trống"));el.onclick=()=>{squares[i]=selectedPiece==="."?"":selectedPiece;render()};b.append(el)});$("fen").value=toFen()}
 let selectedSquare=-1;
 function picker(){const p=$("piecePicker");p.innerHTML="";["K","Q","R","B","N","P","k","q","r","b","n","p","."].forEach(x=>{const bt=document.createElement("button");bt.textContent=x==="."?"⌫":glyph[x];bt.title=x==="."?"Xóa ô":x;bt.onclick=()=>{selectedPiece=x;[...p.children].forEach(c=>c.style.outline="");bt.style.outline="2px solid #e8bd70"};p.append(bt)});p.firstChild.click()}
-function setFen(v){const x=parseFen(v);squares=x.board;turn=x.turn;$("turn").value=turn;render()}
+function setFen(v){const x=parseFen(v);squares=x.board;turn=x.turn;castling=x.castling;$("turn").value=turn;render()}
 $("turn").onchange=e=>{turn=e.target.value;render()};$("applyFen").onclick=()=>{try{setFen($("fen").value);$("recognitionNote").textContent="Đã nạp FEN. Hãy xác nhận vị trí và quyền nhập thành trước khi phân tích."}catch(e){alert(e.message)}};
 $("copyFen").onclick=async()=>{await navigator.clipboard.writeText(toFen());$("copyFen").textContent="Đã sao chép";setTimeout(()=>$("copyFen").textContent="Sao chép FEN",1300)};
 $("resetBoard").onclick=()=>setFen(initial);
@@ -39,8 +39,8 @@ async function loadRecognizer(){
 }
 function placementOnly(fen){return fen.split(/\\s+/)[0]}
 function updateBoardFromPlacement(placement){
- const parsed=parseFen(placement+" w - - 0 1");
- squares=parsed.board;turn="w";$("turn").value="w";render();
+ const parsed=parseFen(placement+" "+turn+" - - 0 1");
+ squares=parsed.board;render();
 }
 async function recognizeSource(source,auto=false){
  if(recognitionBusy)return;
