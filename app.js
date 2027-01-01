@@ -99,13 +99,18 @@ async function recognizeSource(source,auto=false){
   const changed=placement!==lastRecognizedPlacement;
   lastRecognizedPlacement=placement;calibrationPlacement=placement;
   $("recognitionStatus").textContent="Đã đọc 64 ô · độ tin cậy "+confidence+"%";
-  $("positionSummary").textContent=placement;
+  $("positionSummary").textContent=describePlacement(placement);
   $("recognitionNote").textContent=auto?(changed?"Phát hiện vị trí mới, đang phân tích cả Trắng và Đen.":"Vị trí không đổi, giữ nguyên kết quả."):"Đã lưu ảnh tham chiếu và nhận diện vị trí quân cờ. Đang phân tích cả hai bên.";
   if(!auto||changed)analyzeBothSides(placement,auto);
  }catch(err){$("recognitionStatus").textContent="Lỗi nhận diện";$("recognitionNote").textContent="Không thể xử lý ảnh: "+(err.message||String(err))}
  finally{if(source&&typeof source.close==="function"){try{source.close()}catch(e){}}recognitionBusy=false}
 }
 
+function describePlacement(placement){
+ const parsed=parseFen(placement+" w - - 0 1"),names={K:"Vua trắng",Q:"Hậu trắng",R:"Xe trắng",B:"Tượng trắng",N:"Mã trắng",P:"Tốt trắng",k:"Vua đen",q:"Hậu đen",r:"Xe đen",b:"Tượng đen",n:"Mã đen",p:"Tốt đen"};
+ const entries=[];parsed.board.forEach((piece,index)=>{if(piece)entries.push(files[index%8]+(8-Math.floor(index/8))+": "+names[piece])});
+ return entries.length?entries.join(" · "):"Không nhận diện được quân cờ";
+}
 function fenForPlacement(placement,side){
  const fields=recognizerModule.placementToFen(placement,side).split(/\\s+/);
  fields[1]=side;fields[2]="-";fields[3]="-";fields[4]="0";fields[5]="1";return fields.join(" ");
@@ -175,7 +180,7 @@ $("turnConfirmed").onchange=()=>{
   }
  }else{lastTrustedFen=null;$("engineState").textContent="Chờ xác nhận lượt đi";}
 };
-$("analyze").onclick=analyzePosition;
+$("analyze").onclick=()=>{if(calibrationPlacement)analyzeBothSides(calibrationPlacement,false);else $("analysis").textContent="Hãy tải ảnh bàn cờ để AI nhận diện trước."};
 function squareName(square){
  if(!/^[a-h][1-8]$/.test(square))return square;
  const filesVi={a:"a",b:"bê",c:"xê",d:"dê",e:"e",f:"ép",g:"giê",h:"hát"};
