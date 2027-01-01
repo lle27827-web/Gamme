@@ -4,3 +4,5 @@
 .scan-toggle{display:flex;align-items:center;gap:9px;margin-top:13px;color:var(--text);font-size:13px}.scan-toggle input{width:18px;height:18px;accent-color:var(--gold)}
 
 .recognition-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px}.recognition-bar .primary{min-height:46px}.recognition-bar .status{line-height:1.4}
+
+.position-summary{padding:16px;background:#0e1820;border:1px solid var(--line);border-radius:12px;color:var(--text);font-size:13px;line-height:1.9;overflow-wrap:anywhere}.side-result{padding:12px 0;border-bottom:1px solid var(--line)}.side-result:last-child{border-bottom:0}.side-result h3{margin:0 0 8px;font-size:15px;color:var(--gold)}
