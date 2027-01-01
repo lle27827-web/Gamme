@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101820"><meta name="description" content="Trợ lý cờ vua trên trình duyệt: nhập ảnh bàn cờ, chỉnh vị trí và phân tích bằng engine.">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css">
+<title>Chess AI · Trợ lý cờ vua</title>
+</head>
+<body>
+<header><div class="brand">♞ <span>CHESS AI</span></div><span class="tag">WEB PROTOTYPE</span></header>
+<main>
+<section class="intro"><p class="eyebrow">TRỢ LÝ CỜ VUA</p><h1>Phân tích thế cờ<br><em>ngay trên trình duyệt.</em></h1><p class="sub">Tải ảnh bàn cờ, kiểm tra vị trí, rồi yêu cầu engine tìm nước đi tốt.</p></section>
+<section class="panel">
+<div class="section-head"><div><small>01 / ẢNH BÀN CỜ</small><h2>Đưa bàn cờ vào</h2></div></div>
+<label class="upload" for="imageInput"><span class="upload-icon">＋</span><strong>Chọn ảnh bàn cờ</strong><span>PNG, JPG, WEBP · Ảnh chụp màn hình cũng được</span></label><input id="imageInput" type="file" accept="image/*" hidden>
+<div id="imageWrap" class="image-wrap" hidden><img id="preview" alt="Ảnh bàn cờ đã chọn"><button id="clearImage" class="quiet">Xóa ảnh</button></div>
+<p class="hint" id="recognitionNote">Nhận diện tự động từ ảnh đang ở trạng thái thử nghiệm; hãy đối chiếu và chỉnh lại FEN/bàn cờ trước khi phân tích.</p>
+</section>
+<section class="panel">
+<div class="section-head"><div><small>02 / VỊ TRÍ</small><h2>Kiểm tra bàn cờ</h2></div><button id="resetBoard" class="quiet">Vị trí ban đầu</button></div>
+<div class="board-layout"><div id="board" class="board" aria-label="Bàn cờ có thể chỉnh sửa"></div><div class="board-help"><b>Chỉnh quân cờ</b><p>Chọn một quân ở danh sách, sau đó chạm vào ô muốn đặt. Chọn ô trống để xóa quân.</p><div id="piecePicker" class="picker"></div><label class="turn-label">Lượt đi<select id="turn"><option value="w">Trắng</option><option value="b">Đen</option></select></label></div></div>
+<label class="field-label" for="fen">FEN</label><textarea id="fen" rows="3" spellcheck="false"></textarea><div class="actions"><button id="applyFen" class="secondary">Nạp FEN</button><button id="copyFen" class="secondary">Sao chép FEN</button></div>
+<p class="hint">Ảnh tĩnh không thể xác định chắc chắn quyền nhập thành và ô bắt tốt qua đường. Cần kiểm tra các thông tin này nếu ván cờ đã đi qua những nước liên quan.</p>
+</section>
+<section class="panel">
+<div class="section-head"><div><small>03 / PHÂN TÍCH</small><h2>Gợi ý nước đi</h2></div><span id="engineState" class="status">Engine chưa chạy</span></div>
+<div class="engine-controls"><label>Độ sâu<select id="depth"><option value="10">Nhanh · 10</option><option value="14" selected>Cân bằng · 14</option><option value="18">Sâu · 18</option></select></label><button id="analyze" class="primary">Phân tích thế cờ</button></div>
+<div id="analysis" class="analysis"><span class="muted">Kết quả phân tích sẽ hiển thị ở đây.</span></div>
+<p class="hint">Engine chạy trên thiết bị của bạn. Lần đầu có thể cần tải engine từ CDN; tốc độ phụ thuộc thiết bị và trình duyệt.</p>
+</section>
+<section class="panel voice-panel"><div><small>04 / TRỢ NĂNG</small><h2>Đọc kết quả</h2><p class="sub">Đọc gợi ý bằng giọng nói tiếng Việt của thiết bị.</p></div><button id="speak" class="secondary">Đọc kết quả</button></section>
+<footer>Chess AI Web · Bản thử nghiệm · Không gửi ảnh lên máy chủ</footer>
+</main>
+<script src="./app.js"></script>
+</body></html>
