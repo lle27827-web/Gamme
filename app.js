@@ -19,15 +19,36 @@ let chessModule=null,lastTrustedFen=null,lastSpeechText="",lastEvaluationText=""
 function checkScreenCaptureSupport(){const secure=window.isSecureContext;const supported=!!(navigator.mediaDevices&&typeof navigator.mediaDevices.getDisplayMedia==="function");const el=$("screenSupportStatus");if(!secure){el.textContent="Cần mở ứng dụng bằng địa chỉ HTTPS an toàn để dùng chia sẻ màn hình.";$("shareScreen").disabled=true;return}if(supported){el.textContent="Thiết bị có hỗ trợ chia sẻ màn hình qua trình duyệt. Trên iPhone, hãy dùng Safari iOS 27 trở lên và chấp thuận hộp thoại chia sẻ của iOS.";$("shareScreen").disabled=false}else{el.textContent="Trình duyệt hiện tại chưa hỗ trợ API chia sẻ màn hình. Hãy thử Safari iOS 27 trở lên; nếu vẫn không có, dùng tải ảnh bàn cờ.";$("shareScreen").disabled=true}}
 function captureCurrentFrame(manual=false){const v=$("screenVideo");if(!v.videoWidth||!v.videoHeight)return false;const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d",{alpha:false}).drawImage(v,0,0);$("preview").src=c.toDataURL("image/jpeg",0.82);$("imageWrap").hidden=false;lastFrameAt=Date.now();$("scanStatus").textContent=(manual?"Đã chụp thủ công":"Đã lấy khung hình")+" · "+new Date(lastFrameAt).toLocaleTimeString("vi-VN")+" · "+v.videoWidth+"×"+v.videoHeight;return true}
 function stopAutoScan(){if(scanTimer){clearInterval(scanTimer);scanTimer=null}}
-function startAutoScan(){stopAutoScan();if($("autoScan").checked&&screenStream){$("scanStatus").textContent="Đang tự động quét và phân tích khi Chess AI ở nền trước.";scanTimer=setInterval(async()=>{if(document.visibilityState==="visible"&&screenStream&&$("screenVideo").videoWidth){captureCurrentFrame(false);const c=document.createElement("canvas");c.width=$("screenVideo").videoWidth;c.height=$("screenVideo").videoHeight;c.getContext("2d").drawImage($("screenVideo"),0,0);await recognizeSource(await createImageBitmap(c),true)}},2500)}}
+async function processScreenFrame(auto=false){
+ const video=$("screenVideo");
+ if(!screenStream||!video.videoWidth||recognitionBusy)return false;
+ const canvas=document.createElement("canvas");
+ canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+ const context=canvas.getContext("2d",{alpha:false});
+ if(!context)return false;
+ context.drawImage(video,0,0);
+ $("preview").src=canvas.toDataURL("image/jpeg",0.88);
+ $("imageWrap").hidden=false;
+ lastFrameAt=Date.now();
+ $("scanStatus").textContent=(auto?"Tự động chụp và chuyển khung hình vào bộ nhận diện":"Đã chụp và chuyển khung hình vào bộ nhận diện")+" · "+new Date(lastFrameAt).toLocaleTimeString("vi-VN");
+ await recognizeSource(await createImageBitmap(canvas),auto);
+ return true;
+}
+function startAutoScan(){
+ stopAutoScan();
+ if($("autoScan").checked&&screenStream){
+  $("scanStatus").textContent="Đang tự động chụp khung hình và đưa trực tiếp vào cùng bộ nhận diện/phân tích ảnh tải lên.";
+  scanTimer=setInterval(()=>{if(document.visibilityState==="visible")processScreenFrame(true)},2500);
+ }
+}
 async function requestAnalysisNotifications(){if(!("Notification" in window)){ $("scanStatus").textContent="Trình duyệt không hỗ trợ thông báo hệ thống.";return false;}if(Notification.permission==="granted")return true;if(Notification.permission==="denied"){ $("scanStatus").textContent="Thông báo đang bị chặn trong cài đặt trình duyệt.";return false;}try{const permission=await Notification.requestPermission();if(permission!=="granted")$("scanStatus").textContent="Bạn chưa cấp quyền thông báo.";return permission==="granted";}catch(e){return false;}}
 async function notifyBestMove(move){if(!("Notification" in window)||Notification.permission!=="granted")return;try{const reg=pwaRegistration||await navigator.serviceWorker.ready;await reg.showNotification("Chess AI · Có gợi ý mới",{body:"Nước đi tốt nhất: "+move+". Mở Chess AI để xem thế cờ và đánh giá.",tag:"chess-ai-best-move",renotify:true});}catch(e){console.warn("Không thể gửi thông báo:",e)}}
 function stopScreenShare(){stopAutoScan();if(screenStream){screenStream.getTracks().forEach(track=>track.stop());screenStream=null}$("screenVideo").srcObject=null;$("screenPanel").hidden=true;$("shareScreen").disabled=false;$("shareScreen").textContent="▣ Chia sẻ màn hình"}
-$("shareScreen").onclick=async()=>{if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){$("recognitionNote").textContent="Trình duyệt này chưa cung cấp chức năng chia sẻ màn hình. Hãy thử mở bằng Safari phiên bản mới nhất hoặc tải ảnh bàn cờ.";return}try{await requestAnalysisNotifications();screenStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:10},audio:false});$("screenVideo").srcObject=screenStream;$("screenPanel").hidden=false;$("shareScreen").disabled=true;$("shareScreen").textContent="Đang chia sẻ…";$("screenState").textContent="Đã kết nối màn hình";await $("screenVideo").play();screenStream.getVideoTracks()[0].addEventListener("ended",stopScreenShare,{once:true});startAutoScan();captureCurrentFrame(false);$("recognitionNote").textContent="Đã bắt đầu chia sẻ. AI sẽ thử nhận diện bàn cờ định kỳ khi trang đang hoạt động. Hãy giữ bàn cờ hiển thị rõ trên màn hình."}catch(e){$("recognitionNote").textContent=e.name==="NotAllowedError"?"Bạn đã hủy hoặc từ chối chia sẻ màn hình. Hãy cho phép chia sẻ rồi thử lại.":"Không thể chia sẻ màn hình trên trình duyệt này. Hãy thử tải ảnh bàn cờ."}};
-$("captureFrame").onclick=async()=>{if(captureCurrentFrame(true)){const c=document.createElement("canvas");c.width=$("screenVideo").videoWidth;c.height=$("screenVideo").videoHeight;c.getContext("2d").drawImage($("screenVideo"),0,0);await recognizeSource(await createImageBitmap(c),false)}else $("scanStatus").textContent="Chưa nhận được hình ảnh màn hình."};
+$("shareScreen").onclick=async()=>{if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){$("recognitionNote").textContent="Trình duyệt này chưa cung cấp chức năng chia sẻ màn hình. Hãy thử mở bằng Safari phiên bản mới nhất hoặc tải ảnh bàn cờ.";return}try{await requestAnalysisNotifications();screenStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:10},audio:false});lastRecognizedPlacement="";lastTrustedFen=null;$("turnConfirmed").checked=false;$("screenVideo").srcObject=screenStream;$("screenPanel").hidden=false;$("shareScreen").disabled=true;$("shareScreen").textContent="Đang chia sẻ…";$("screenState").textContent="Đã kết nối màn hình";await $("screenVideo").play();screenStream.getVideoTracks()[0].addEventListener("ended",stopScreenShare,{once:true});$("recognitionNote").textContent="Đã bắt đầu chia sẻ. Mỗi khung hình được chụp tự động và đưa vào đúng bộ nhận diện ảnh đang dùng cho ảnh tải lên; khi đã xác nhận lượt đi, các thế cờ mới sẽ tự động được phân tích và kết quả hiển thị trong mục Gợi ý nước đi.";await processScreenFrame(false);startAutoScan();}catch(e){$("recognitionNote").textContent=e.name==="NotAllowedError"?"Bạn đã hủy hoặc từ chối chia sẻ màn hình. Hãy cho phép chia sẻ rồi thử lại.":"Không thể chia sẻ màn hình trên trình duyệt này. Hãy thử tải ảnh bàn cờ."}};
+$("captureFrame").onclick=async()=>{if(!await processScreenFrame(false))$("scanStatus").textContent="Chưa nhận được hình ảnh màn hình hoặc bộ nhận diện đang xử lý khung hình trước.";};
 $("stopShare").onclick=stopScreenShare;
 $("autoScan").onchange=startAutoScan;
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")$("scanStatus").textContent="Trang đang ở nền: iOS có thể hạn chế hoặc tạm ngưng xử lý khung hình. Không thể đảm bảo quét liên tục nếu rời Safari hoặc khóa máy.";else if(screenStream){$("scanStatus").textContent="Trang đã hoạt động trở lại; tiếp tục lấy khung hình.";captureCurrentFrame(false)}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")$("scanStatus").textContent="Trang đang ở nền: iOS có thể hạn chế hoặc tạm ngưng xử lý khung hình. Không thể đảm bảo quét liên tục nếu rời Safari hoặc khóa máy.";else if(screenStream){$("scanStatus").textContent="Trang đã hoạt động trở lại; tiếp tục chụp và phân tích khung hình.";processScreenFrame(true)}});
 
 async function loadRecognizer(){
  if(recognizer)return recognizer;
@@ -142,8 +163,7 @@ $("recognizeBoard").onclick=async()=>{
  const file=$("imageInput").files[0];
  if(file){await recognizeSource(file,false);return}
  if(screenStream&&$("screenVideo").videoWidth){
-  const c=document.createElement("canvas");c.width=$("screenVideo").videoWidth;c.height=$("screenVideo").videoHeight;c.getContext("2d").drawImage($("screenVideo"),0,0);
-  await recognizeSource(await createImageBitmap(c),false);
+  await processScreenFrame(false);
  }else if($("preview").src){
   await recognizeSource($("preview"),false);
  }else{$("recognitionNote").textContent="Hãy tải ảnh bàn cờ hoặc bắt đầu chia sẻ màn hình trước."}
