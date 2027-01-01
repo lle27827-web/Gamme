@@ -19,9 +19,9 @@
 </section>
 <section class="panel">
 <div class="section-head"><div><small>02 / VỊ TRÍ</small><h2>Kiểm tra bàn cờ</h2></div><button id="resetBoard" class="quiet">Vị trí ban đầu</button></div>
-<div class="board-layout"><div id="board" class="board" aria-label="Bàn cờ có thể chỉnh sửa"></div><div class="board-help"><b>Chỉnh quân cờ</b><p>Chọn một quân ở danh sách, sau đó chạm vào ô muốn đặt. Chọn ô trống để xóa quân.</p><div id="piecePicker" class="picker"></div><label class="turn-label">Lượt đi<select id="turn"><option value="w">Trắng</option><option value="b">Đen</option></select></label></div></div>
+<div class="board-layout"><div id="board" class="board" aria-label="Bàn cờ có thể chỉnh sửa"></div><div class="board-help"><b>Chỉnh quân cờ</b><p>Chọn một quân ở danh sách, sau đó chạm vào ô muốn đặt. Chọn ô trống để xóa quân.</p><div id="piecePicker" class="picker"></div><label class="turn-label">Lượt đi<select id="turn"><option value="w">Trắng</option><option value="b">Đen</option></select></label><label class="scan-toggle"><input id="turnConfirmed" type="checkbox"> Tôi xác nhận bên đang tới lượt là lựa chọn ở trên</label></div></div>
 <label class="field-label" for="fen">FEN</label><textarea id="fen" rows="3" spellcheck="false"></textarea><div class="actions"><button id="applyFen" class="secondary">Nạp FEN</button><button id="copyFen" class="secondary">Sao chép FEN</button></div>
-<p class="hint">Ảnh tĩnh không thể xác định chắc chắn quyền nhập thành và ô bắt tốt qua đường. Cần kiểm tra các thông tin này nếu ván cờ đã đi qua những nước liên quan.</p>
+<p class="hint">Ảnh tĩnh không thể xác định lượt đi, quyền nhập thành hoặc lịch sử bắt tốt qua đường. Hãy xác nhận lượt đi; nếu ván cờ đã có nhập thành hoặc bắt tốt qua đường, hãy chỉnh FEN đầy đủ trước khi phân tích.</p>
 </section>
 <section class="panel">
 <div class="section-head"><div><small>03 / PHÂN TÍCH</small><h2>Gợi ý nước đi</h2></div><span id="engineState" class="status">Engine chưa chạy</span></div>
