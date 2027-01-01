@@ -24,7 +24,7 @@ Import `lle27827-web/Gamme` in Vercel. Framework preset: **Other**. Build comman
 
 ## Screen monitoring and background operation
 
-- The current browser implementation can automatically sample a frame every 1.5 seconds only while the page is active and the browser keeps the display-capture stream alive.
+- The current browser implementation can automatically sample a frame every 3.5 seconds only while the page is active and the browser keeps the display-capture stream alive.
 - Browsers may pause or stop capture when the page is backgrounded, the phone is locked, or the user switches apps. A PWA cannot promise continuous cross-app screen capture on iOS.
 - Browser-side recognition is integrated with `@scoriiu/fenshot` and ONNX Runtime Web. It detects axis-aligned 2D digital boards/screenshots, classifies all 64 squares, reports confidence, and generates a piece-placement FEN. It is not designed for angled photographs of physical boards or 3D/perspective piece sets. Low-confidence reads are sent to manual board correction rather than trusted automatically.
 - For reliable background capture/processing after leaving Safari, a native iOS capture component is still required. On iOS 27+, Apple documents ScreenCaptureKit and its system content-sharing picker; older iOS releases require a compatible ReplayKit broadcast path. This is a separate native capture component, not a replacement for the web UI.
@@ -35,5 +35,12 @@ Import `lle27827-web/Gamme` in Vercel. Framework preset: **Other**. Build comman
 - The browser lazily loads the fenshot ONNX model and ONNX Runtime Web from jsDelivr on the first recognition request. Images are processed in the browser; they are not uploaded to this app server.
 - Use **Nhận diện bàn cờ** after uploading a screenshot, or start screen sharing. While the page is active, auto-scan checks the shared screen periodically and starts Stockfish analysis when a new reliable position is detected.
 - The recognizer is intended for flat 2D digital chessboards and screenshots. It does not reliably support angled photographs of physical boards or 3D/perspective piece sets. Review low-confidence positions manually.
-- The recognizer cannot know whose turn it is from every screenshot. Confirm the side to move before relying on engine output. Castling rights are inferred from king/rook home squares because a still image does not contain game history.
+- The recognizer cannot know whose turn it is from every screenshot. Select the side to move manually before relying on engine output. The app does not guess the side to move by toggling it between screenshots. Castling rights are inferred from king/rook home squares because a still image does not contain game history.
 - Continuous screen capture remains subject to iOS foreground/background restrictions. Switching away from Safari may pause or suspend scanning.
+
+
+## Validation notes
+
+- The recognizer module is checked at runtime for the expected exported functions before use. This prevents a missing/incompatible package export from being silently treated as a successful recognition.
+- A changed screenshot does not automatically flip the side to move. The player must select White or Black in the side-to-move control; screenshot changes can be caused by animation, board flipping, or recognition noise.
+- Repository changes alone do not prove that the external ONNX model, Stockfish CDN worker, or screen capture works on a particular iPhone. Validate on the target device and chess app before relying on live suggestions.
