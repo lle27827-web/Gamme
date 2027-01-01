@@ -44,3 +44,10 @@ Import `lle27827-web/Gamme` in Vercel. Framework preset: **Other**. Build comman
 - The recognizer module is checked at runtime for the documented exports (`createRecognizer`, `resolveOrientation`, and `placementToFen`) before use. This prevents a missing/incompatible package export from being silently treated as a successful recognition.
 - A changed screenshot does not automatically flip the side to move. The player must select White or Black in the side-to-move control; screenshot changes can be caused by animation, board flipping, or recognition noise.
 - Repository changes alone do not prove that the external ONNX model, Stockfish CDN worker, or screen capture works on a particular iPhone. Validate on the target device and chess app before relying on live suggestions.
+
+
+## Automatic analysis and notifications
+
+- With screen sharing active and the automatic scan toggle enabled, the page samples the shared display every 2.5 seconds while the Chess AI page is visible. A newly recognized, reliable board position is queued for Stockfish analysis.
+- New Stockfish best-move results can trigger a service-worker notification after the user grants notification permission. On iOS, web notifications generally require the site to be installed as a Home Screen web app and notification permission to be granted.
+- This web implementation does not capture or analyze frames while Safari is backgrounded or suspended. A native iOS companion is required for full-display background capture. Apple documents ScreenCaptureKit full-display capture on iOS 27+, with the `screen-capture` background mode; native notification delivery can then use UserNotifications. The repository currently has no signed iOS app target, capture entitlement, native frame recognizer, or native Stockfish integration, so background analysis is not yet delivered by this commit.
