@@ -9,7 +9,7 @@ function render(){const b=$("board");b.innerHTML="";squares.forEach((p,i)=>{cons
 let selectedSquare=-1;
 function picker(){const p=$("piecePicker");p.innerHTML="";["K","Q","R","B","N","P","k","q","r","b","n","p","."].forEach(x=>{const bt=document.createElement("button");bt.textContent=x==="."?"⌫":glyph[x];bt.title=x==="."?"Xóa ô":x;bt.onclick=()=>{selectedPiece=x;[...p.children].forEach(c=>c.style.outline="");bt.style.outline="2px solid #e8bd70"};p.append(bt)});p.firstChild.click()}
 function setFen(v){const x=parseFen(v);squares=x.board;turn=x.turn;castling=x.castling;$("turn").value=turn;render()}
-$("turn").onchange=e=>{turn=e.target.value;render()};$("applyFen").onclick=()=>{try{setFen($("fen").value);$("recognitionNote").textContent="Đã nạp FEN. Hãy xác nhận vị trí và quyền nhập thành trước khi phân tích."}catch(e){alert(e.message)}};
+$("turn").onchange=e=>{turn=e.target.value;$("turnConfirmed").checked=false;render()};$("applyFen").onclick=()=>{try{setFen($("fen").value);$("recognitionNote").textContent="Đã nạp FEN. Hãy xác nhận vị trí và quyền nhập thành trước khi phân tích."}catch(e){alert(e.message)}};
 $("copyFen").onclick=async()=>{await navigator.clipboard.writeText(toFen());$("copyFen").textContent="Đã sao chép";setTimeout(()=>$("copyFen").textContent="Sao chép FEN",1300)};
 $("resetBoard").onclick=()=>setFen(initial);
 $("imageInput").onchange=async e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);$("preview").src=u;$("imageWrap").hidden=false;$("recognitionNote").textContent="Đã tải ảnh. Bắt đầu AI nhận diện bàn cờ…";await recognizeSource(f,false)};
@@ -31,7 +31,7 @@ async function loadRecognizer(){
  $("recognitionStatus").textContent="Đang tải mô hình AI nhận diện (lần đầu)…";
  const mod=await import("https://esm.sh/@scoriiu/fenshot@0.1.6?bundle");
  recognizerModule=mod;
- if(typeof mod.createRecognizer!=="function"||typeof mod.resolveOrientation!=="function"||typeof mod.inferCastling!=="function"||typeof mod.placementToFen!=="function"){
+ if(typeof mod.createRecognizer!=="function"||typeof mod.resolveOrientation!=="function"||typeof mod.placementToFen!=="function"){
   throw Error("Gói nhận diện không cung cấp đủ hàm cần thiết; chưa thể nhận diện bàn cờ.");
  }
  recognizer=mod.createRecognizer({
@@ -67,13 +67,13 @@ async function recognizeSource(source,auto=false){
   // ảnh có thể đổi do animation, lật bàn cờ hoặc nhận diện nhiễu.
   turn=$("turn").value;
   updateBoardFromPlacement(placement);
-  castling=recognizerModule.inferCastling(placement)||"-";
+  castling="-";
   const base=recognizerModule.placementToFen(placement,turn);
   const fields=base.split(/\s+/);fields[1]=turn;fields[2]=castling;fields[3]="-";fields[4]="0";fields[5]="1";
   $("fen").value=fields.join(" ");
   lastRecognizedPlacement=placement;
   $("recognitionStatus").textContent="Đã nhận diện · độ tin cậy "+Math.round(result.meanConfidence*100)+"%";
-  $("recognitionNote").textContent="Đã nhận diện đủ 64 ô. Hãy xác nhận đúng bên đang tới lượt (Trắng/Đen), vì ảnh không luôn thể hiện được lượt đi. AI đã đặt quân lên bàn cờ để bạn kiểm tra.";
+  $("recognitionNote").textContent="Đã nhận diện đủ 64 ô. Ảnh không xác định được lượt đi hoặc quyền nhập thành. Chọn bên đang tới lượt và xác nhận trước khi dùng gợi ý.";
   if(changed&&Date.now()-lastAutoAnalysisAt>2500){
    lastAutoAnalysisAt=Date.now();
    analyzePosition();
@@ -85,6 +85,12 @@ async function recognizeSource(source,auto=false){
 }
 async function analyzePosition(){
  const fen=$("fen").value.trim();
+ if(!$("turnConfirmed").checked){
+  $("engineState").textContent="Chờ xác nhận lượt đi";
+  $("analysis").textContent="Hãy chọn đúng bên đang tới lượt và đánh dấu xác nhận lượt đi trước khi phân tích.";
+  $("analyze").disabled=false;
+  return;
+ }
  try{
   parseFen(fen);$("analyze").disabled=true;$("engineState").textContent="Đang khởi động AI phân tích…";
   $("analysis").textContent="Đang tải Stockfish và tính toán nước đi…";
