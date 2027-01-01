@@ -15,6 +15,7 @@ $("resetBoard").onclick=()=>setFen(initial);
 $("imageInput").onchange=async e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);$("preview").src=u;$("imageWrap").hidden=false;$("recognitionNote").textContent="Đã tải ảnh. Bắt đầu AI nhận diện bàn cờ…";await recognizeSource(f,false)};
 $("clearImage").onclick=()=>{$("imageInput").value="";$("imageWrap").hidden=true;$("preview").removeAttribute("src")};
 let screenStream=null,scanTimer=null,lastFrameAt=0,analysisBusy=false,pendingAnalysisFen=null,pwaRegistration=null;
+let chessModule=null,lastTrustedFen=null;
 function checkScreenCaptureSupport(){const secure=window.isSecureContext;const supported=!!(navigator.mediaDevices&&typeof navigator.mediaDevices.getDisplayMedia==="function");const el=$("screenSupportStatus");if(!secure){el.textContent="Cần mở ứng dụng bằng địa chỉ HTTPS an toàn để dùng chia sẻ màn hình.";$("shareScreen").disabled=true;return}if(supported){el.textContent="Thiết bị có hỗ trợ chia sẻ màn hình qua trình duyệt. Trên iPhone, hãy dùng Safari iOS 27 trở lên và chấp thuận hộp thoại chia sẻ của iOS.";$("shareScreen").disabled=false}else{el.textContent="Trình duyệt hiện tại chưa hỗ trợ API chia sẻ màn hình. Hãy thử Safari iOS 27 trở lên; nếu vẫn không có, dùng tải ảnh bàn cờ.";$("shareScreen").disabled=true}}
 function captureCurrentFrame(manual=false){const v=$("screenVideo");if(!v.videoWidth||!v.videoHeight)return false;const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d",{alpha:false}).drawImage(v,0,0);$("preview").src=c.toDataURL("image/jpeg",0.82);$("imageWrap").hidden=false;lastFrameAt=Date.now();$("scanStatus").textContent=(manual?"Đã chụp thủ công":"Đã lấy khung hình")+" · "+new Date(lastFrameAt).toLocaleTimeString("vi-VN")+" · "+v.videoWidth+"×"+v.videoHeight;return true}
 function stopAutoScan(){if(scanTimer){clearInterval(scanTimer);scanTimer=null}}
@@ -47,6 +48,23 @@ function updateBoardFromPlacement(placement){
  const parsed=parseFen(placement+" "+turn+" - - 0 1");
  squares=parsed.board;render();
 }
+async function loadChessRules(){
+ if(chessModule)return chessModule;
+ const mod=await import("https://esm.sh/chess.js@1.4.0?bundle");
+ if(typeof mod.Chess!=="function")throw Error("Không tải được bộ luật cờ vua.");
+ chessModule=mod;return mod;
+}
+async function inferNextPosition(previousFen,nextPlacement){
+ const {Chess}=await loadChessRules();
+ const game=new Chess(previousFen),matches=[];
+ for(const move of game.moves({verbose:true})){
+  const candidate=new Chess(previousFen);
+  candidate.move({from:move.from,to:move.to,promotion:move.promotion});
+  if(candidate.fen().split(" ")[0]===nextPlacement)matches.push(candidate.fen());
+  if(matches.length>1)break;
+ }
+ return matches.length===1?matches[0]:null;
+}
 async function recognizeSource(source,auto=false){
  if(recognitionBusy)return;
  if(auto&&document.visibilityState!=="visible")return;
@@ -65,21 +83,31 @@ async function recognizeSource(source,auto=false){
    updateBoardFromPlacement(placement);return;
   }
   const changed=placement!==lastRecognizedPlacement;
-  // Không suy đoán lượt đi bằng cách đảo màu sau mỗi lần ảnh thay đổi:
-  // ảnh có thể đổi do animation, lật bàn cờ hoặc nhận diện nhiễu.
-  turn=$("turn").value;
   updateBoardFromPlacement(placement);
-  castling="-";
-  const base=recognizerModule.placementToFen(placement,turn);
-  const fields=base.split(/\s+/);fields[1]=turn;fields[2]=castling;fields[3]="-";fields[4]="0";fields[5]="1";
-  $("fen").value=fields.join(" ");
   lastRecognizedPlacement=placement;
   $("recognitionStatus").textContent="Đã nhận diện · độ tin cậy "+Math.round(result.meanConfidence*100)+"%";
-  $("recognitionNote").textContent="Đã nhận diện đủ 64 ô. Ảnh không xác định được lượt đi hoặc quyền nhập thành. Chọn bên đang tới lượt và xác nhận trước khi dùng gợi ý.";
-  if(changed&&Date.now()-lastAutoAnalysisAt>2500){
-   lastAutoAnalysisAt=Date.now();
-   if($("turnConfirmed").checked){analyzePosition();}
-   else{$("engineState").textContent="Đã nhận diện · chờ xác nhận lượt đi";$("analysis").textContent="Đã nhận diện thế cờ mới. Hãy xác nhận bên đang tới lượt một lần để cho phép phân tích tự động."}
+  if(!changed){$("recognitionNote").textContent="Đã quét: thế cờ không thay đổi. Giữ nguyên kết quả phân tích hiện tại.";return}
+  if($("turnConfirmed").checked&&lastTrustedFen){
+   $("recognitionNote").textContent="Phát hiện nước đi mới. Đang kiểm tra nước đi hợp lệ…";
+   try{
+    const inferred=await inferNextPosition(lastTrustedFen,placement);
+    if(inferred){
+     lastTrustedFen=inferred;const parts=inferred.split(" ");turn=parts[1];castling=parts[2];
+     $("turn").value=turn;$("fen").value=inferred;
+     $("recognitionNote").textContent="Đã nhận diện nước đi hợp lệ. Tự động cập nhật lượt đi và phân tích thế cờ mới.";
+     lastAutoAnalysisAt=Date.now();analyzePosition();
+    }else{
+     lastTrustedFen=null;$("turnConfirmed").checked=false;
+     $("recognitionNote").textContent="Bàn cờ thay đổi nhưng không khớp duy nhất một nước đi hợp lệ. Có thể đã đi nhiều nước hoặc ảnh chưa ổn định. Hãy kiểm tra và xác nhận lại lượt đi.";
+     $("engineState").textContent="Cần xác nhận lại lượt đi";$("analysis").textContent="Tạm dừng phân tích tự động để tránh gợi ý sai bên.";
+    }
+   }catch(ruleError){lastTrustedFen=null;$("turnConfirmed").checked=false;$("recognitionNote").textContent="Không xác định được lượt đi tự động: "+ruleError.message+". Hãy xác nhận lại lượt đi."}
+  }else{
+   turn=$("turn").value;castling="-";
+   const fields=recognizerModule.placementToFen(placement,turn).split(" ");
+   fields[1]=turn;fields[2]="-";fields[3]="-";fields[4]="0";fields[5]="1";$("fen").value=fields.join(" ");
+   $("recognitionNote").textContent="Đã nhận diện bàn cờ mới. Chọn bên đang tới lượt và xác nhận một lần để bật phân tích tự động cho các nước tiếp theo.";
+   $("engineState").textContent="Chờ xác nhận lượt đi";$("analysis").textContent="Bàn cờ đã được nhận diện. Xác nhận lượt đi để bắt đầu phân tích.";
   }
  }catch(err){
   $("recognitionStatus").textContent="Không tải được AI nhận diện";
@@ -125,11 +153,15 @@ function startEngine(){if(engine&&engineReady)return Promise.resolve();if(engine
 $("turnConfirmed").onchange=()=>{
  if($("turnConfirmed").checked){
   turn=$("turn").value;
-  if(screenStream&&$("autoScan").checked&&lastRecognizedPlacement){
+  if(lastRecognizedPlacement){
    const fields=$("fen").value.trim().split(/\\s+/);
-   if(fields.length>=4){fields[1]=turn;fields[2]="-";fields[3]="-";$("fen").value=fields.join(" ");analyzePosition();}
+   if(fields.length>=4){
+    fields[1]=turn;fields[2]="-";fields[3]="-";$("fen").value=fields.join(" ");
+    lastTrustedFen=$("fen").value;
+    if(screenStream&&$("autoScan").checked)analyzePosition();
+   }
   }
- }else{$("engineState").textContent="Chờ xác nhận lượt đi";}
+ }else{lastTrustedFen=null;$("engineState").textContent="Chờ xác nhận lượt đi";}
 };
 $("analyze").onclick=analyzePosition;
 function speakBestMove(move){
