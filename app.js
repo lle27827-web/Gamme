@@ -112,7 +112,7 @@ async function recognizeSource(source,auto=false){
  }catch(err){
   $("recognitionStatus").textContent="Không tải được AI nhận diện";
   $("recognitionNote").textContent="Lỗi nhận diện: "+(err.message||String(err))+". Kiểm tra kết nối mạng rồi thử lại.";
- }finally{recognitionBusy=false}
+ }finally{if(source&&typeof source.close==="function"){try{source.close()}catch(e){}}recognitionBusy=false}
 }
 async function analyzePosition(){
  const fen=$("fen").value.trim();
