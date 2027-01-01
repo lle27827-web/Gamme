@@ -12,9 +12,10 @@
 <section class="intro"><p class="eyebrow">TRỢ LÝ CỜ VUA</p><h1>Phân tích thế cờ<br><em>ngay trên trình duyệt.</em></h1><p class="sub">Tải ảnh bàn cờ, kiểm tra vị trí, rồi yêu cầu engine tìm nước đi tốt.</p></section>
 <section class="panel">
 <div class="section-head"><div><small>01 / ẢNH BÀN CỜ</small><h2>Đưa bàn cờ vào</h2></div></div>
-<label class="upload" for="imageInput"><span class="upload-icon">＋</span><strong>Chọn ảnh bàn cờ</strong><span>PNG, JPG, WEBP · Ảnh chụp màn hình cũng được</span></label><input id="imageInput" type="file" accept="image/*" hidden>
+<div class="capture-actions"><label class="upload" for="imageInput"><span class="upload-icon">＋</span><strong>Chọn ảnh bàn cờ</strong><span>PNG, JPG, WEBP · Ảnh chụp màn hình</span></label><button id="shareScreen" class="primary share-button">▣ Chia sẻ màn hình</button></div><input id="imageInput" type="file" accept="image/*" hidden>
+<div id="screenPanel" class="screen-panel" hidden><div class="screen-head"><span id="screenState">Đang chia sẻ màn hình</span><div class="actions"><button id="captureFrame" class="secondary">Chụp khung hình</button><button id="stopShare" class="quiet">Dừng chia sẻ</button></div></div><video id="screenVideo" autoplay playsinline muted></video><p class="hint">Chọn cửa sổ hoặc màn hình có bàn cờ trong hộp thoại của trình duyệt. Khi bàn cờ hiển thị, nhấn “Chụp khung hình”.</p></div>
 <div id="imageWrap" class="image-wrap" hidden><img id="preview" alt="Ảnh bàn cờ đã chọn"><button id="clearImage" class="quiet">Xóa ảnh</button></div>
-<p class="hint" id="recognitionNote">Nhận diện tự động từ ảnh đang ở trạng thái thử nghiệm; hãy đối chiếu và chỉnh lại FEN/bàn cờ trước khi phân tích.</p>
+<p class="hint" id="recognitionNote">Bạn có thể chia sẻ màn hình (nếu trình duyệt hỗ trợ) hoặc tải ảnh. Chụp khung hình xong cần kiểm tra/chỉnh FEN trước khi phân tích.</p>
 </section>
 <section class="panel">
 <div class="section-head"><div><small>02 / VỊ TRÍ</small><h2>Kiểm tra bàn cờ</h2></div><button id="resetBoard" class="quiet">Vị trí ban đầu</button></div>
