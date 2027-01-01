@@ -1,60 +1,31 @@
 # Chess AI Web
 
-A browser-based chess assistant prototype (PWA-ready) for importing a chessboard image, correcting the position, and requesting engine analysis.
+Trợ lý cờ vua chạy trên trình duyệt, nhận diện bàn cờ từ ảnh và khung hình chia sẻ màn hình, sau đó dùng Stockfish phân tích.
 
-## Current status
+## Luồng sử dụng
 
-This repository contains a web prototype with browser-side 2D chessboard recognition (fenshot + ONNX Runtime Web), manual FEN entry, board editing, and Stockfish analysis. Recognition is integrated but still requires validation on the target iPhone and the exact chess app/piece theme before it should be treated as production-reliable.
+1. Tải lên ảnh chụp bàn cờ. AI nhận diện hướng bàn, 64 ô và quân cờ bằng FENShot/ONNX Runtime Web.
+2. Ứng dụng lưu vị trí nhận diện làm ảnh tham chiếu và hiển thị danh sách quân cờ theo tọa độ ô.
+3. Chia sẻ màn hình của ứng dụng cờ. Mỗi 2,5 giây, trình duyệt chụp một khung hình và chuyển qua đúng pipeline nhận diện ảnh đã dùng ở bước 1.
+4. Khi nhận diện được vị trí mới với độ tin cậy đủ cao, Stockfish phân tích độc lập phương án tốt nhất cho Trắng và Đen; kết quả hiển thị trong cùng khu vực và có thể đọc bằng giọng nói.
+5. Nếu vị trí không đổi hoặc độ tin cậy thấp, ứng dụng không tự tạo gợi ý mới để tránh phân tích nhầm.
 
-## Run locally
+## Công nghệ
 
-Open `index.html` in a modern browser, or deploy this repository as a static site on Vercel. No server secrets are required.
+- FENShot + ONNX Runtime Web: nhận diện lưới bàn cờ và phân loại quân cờ từ ảnh bàn cờ 2D.
+- Stockfish Web Worker: phân tích hai lượt giả định (Trắng đi và Đen đi) từ cùng vị trí được nhận diện.
+- SpeechSynthesis: đọc kết quả bằng tiếng Việt khi trình duyệt cho phép.
+- PWA service worker: cache giao diện web.
 
-## Deploy on Vercel
+## Giới hạn cần biết
 
-Import `lle27827-web/Gamme` in Vercel. Framework preset: **Other**. Build command: leave empty. Output directory: `.`.
+- Mô hình nhận diện hiện tại hướng tới bàn cờ số 2D, bàn cờ phẳng và ảnh chụp màn hình rõ nét. Không đảm bảo nhận diện bàn cờ vật lý chụp nghiêng hoặc quân cờ 3D/phối cảnh.
+- Phân tích riêng Trắng và Đen nghĩa là Stockfish được chạy hai lần trên cùng vị trí, lần lượt đặt bên tới lượt là Trắng rồi Đen. Ảnh tĩnh không cung cấp quyền nhập thành, lịch sử bắt tốt qua đường hoặc đầy đủ lịch sử ván; do đó metadata FEN được khởi tạo với quyền nhập thành/bắt tốt qua đường rỗng. Các thế cờ cần metadata lịch sử chính xác có thể cho kết quả khác.
+- Chỉ dùng khung hình có nhận diện đáng tin cậy. Nếu giao diện cờ bị che, hiệu ứng chuyển động, bàn cờ đổi hướng hoặc nhiều nước đi diễn ra giữa các lần chụp, kết quả nhận diện có thể không ổn định.
+- Chia sẻ màn hình trên web chỉ hoạt động khi trình duyệt hỗ trợ Screen Capture API và người dùng cấp quyền. Trên iOS, Safari có thể tạm ngưng JavaScript khi chạy nền hoặc khóa máy; không thể đảm bảo quét liên tục khi rời trang.
+- Giọng đọc cũng có thể bị iOS hạn chế khi trang ở nền hoặc thiết bị khóa.
+- Việc kiểm tra cú pháp mã không thay thế cho kiểm thử thực tế trên iPhone và ứng dụng cờ cụ thể.
 
-## Important limitations
+## Chạy và triển khai
 
-- Safari on iOS 27+ supports the browser Screen Capture API (`getDisplayMedia`) on supported devices. Open the HTTPS site in up-to-date Safari, press Share Screen, and approve the iOS system picker. If the installed Home Screen PWA does not expose the API, test the same site in Safari first.
-- A web page can sample frames while it remains active. iOS may throttle or suspend page JavaScript after Safari is backgrounded or the phone is locked; web-only continuous background analysis is not guaranteed.
-- A still image cannot reliably reveal castling rights or en-passant history. Confirm these before treating analysis as exact.
-- Engine analysis runs in the browser and may be slower on mobile devices.
-
-
-## Screen monitoring and background operation
-
-- The current browser implementation can automatically sample a frame every 2.5 seconds only while the page is active and the browser keeps the display-capture stream alive.
-- Browsers may pause or stop capture when the page is backgrounded, the phone is locked, or the user switches apps. A PWA cannot promise continuous cross-app screen capture on iOS.
-- Browser-side recognition is integrated with `@scoriiu/fenshot` and ONNX Runtime Web. It detects axis-aligned 2D digital boards/screenshots, classifies all 64 squares, reports confidence, and generates a piece-placement FEN. It is not designed for angled photographs of physical boards or 3D/perspective piece sets. Low-confidence reads are sent to manual board correction rather than trusted automatically.
-- For reliable background capture/processing after leaving Safari, a native iOS capture component is still required. On iOS 27+, Apple documents ScreenCaptureKit and its system content-sharing picker; older iOS releases require a compatible ReplayKit broadcast path. This is a separate native capture component, not a replacement for the web UI.
-
-
-## Chessboard recognition and analysis
-
-- The browser lazily loads the fenshot ONNX model and ONNX Runtime Web from jsDelivr on the first recognition request. Images are processed in the browser; they are not uploaded to this app server.
-- Use **Nhận diện bàn cờ** after uploading a screenshot, or start screen sharing. While the page is active, auto-scan checks the shared screen every 2.5 seconds, sends each captured frame through the same FENShot image-recognition pipeline used for uploaded images, and starts Stockfish when a new reliable position is detected.
-- The user confirms the side to move once at the start. Thereafter the client uses chess.js to match the newly recognized board against legal one-ply moves from the last trusted FEN, infers the next side to move, and automatically re-runs Stockfish. If no unique legal transition matches (for example, multiple moves were missed, castling rights were unavailable, or recognition was unstable), it pauses and asks for side-to-move confirmation rather than guessing.
-- A new **Tự động đọc kết quả** option controls Vietnamese speech after each completed live analysis. The **Đọc kết quả** button can replay the latest best move and evaluation on demand. Speech playback may be restricted by iOS when the page is backgrounded or the device is locked; the button is the reliable user-initiated playback path.
-- The recognizer is intended for flat 2D digital chessboards and screenshots. It does not reliably support angled photographs of physical boards or 3D/perspective piece sets. Review low-confidence positions manually.
-- The recognizer cannot know whose turn it is from every screenshot. Select the side to move manually before relying on engine output. The app does not guess the side to move by toggling it between screenshots. The app does not infer castling rights from a still image; recognized positions use no castling rights by default. Set full FEN metadata manually when castling or en-passant history matters. The user must explicitly confirm the side to move before analysis starts. That confirmation does not automatically determine later turns; update the selected side when the game changes turn.
-- Continuous screen capture remains subject to iOS foreground/background restrictions. Switching away from Safari may pause or suspend scanning.
-
-
-## Validation notes
-
-- The recognizer module is checked at runtime for the documented exports (`createRecognizer`, `resolveOrientation`, and `placementToFen`) before use. This prevents a missing/incompatible package export from being silently treated as a successful recognition.
-- A changed screenshot does not automatically flip the side to move. The player must select White or Black in the side-to-move control; screenshot changes can be caused by animation, board flipping, or recognition noise.
-- Repository changes alone do not prove that the external ONNX model, Stockfish CDN worker, or screen capture works on a particular iPhone. Validate on the target device and chess app before relying on live suggestions.
-
-
-## Automatic analysis and notifications
-
-- With screen sharing active and the automatic scan toggle enabled, the page samples the shared display every 2.5 seconds while the Chess AI page is visible. A newly recognized, reliable board position is queued for Stockfish analysis.
-- New Stockfish best-move results can trigger a service-worker notification after the user grants notification permission. On iOS, web notifications generally require the site to be installed as a Home Screen web app and notification permission to be granted.
-- This web implementation does not capture or analyze frames while Safari is backgrounded or suspended. A native iOS companion is required for full-display background capture. Apple documents ScreenCaptureKit full-display capture on iOS 27+, with the `screen-capture` background mode; native notification delivery can then use UserNotifications. The repository currently has no signed iOS app target, capture entitlement, native frame recognizer, or native Stockfish integration, so background analysis is not yet delivered by this commit.
-
-
-## Native background-analysis status
-
-The iOS folder is still an integration scaffold, not a working companion app. It captures frames through ScreenCaptureKit but has no native chessboard classifier, FEN transition resolver, Stockfish engine, Xcode project, signed build, or physical-device test. The web client cannot process captured frames after Safari JavaScript is suspended. Background analysis and spoken results while the phone is locked are therefore not yet available; do not rely on the capture-only scaffold as a complete feature.
+Mở index.html trên trình duyệt hiện đại hoặc triển khai repository như static site. Không cần backend hoặc secret.
