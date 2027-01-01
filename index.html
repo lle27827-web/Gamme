@@ -13,9 +13,9 @@
 <section class="panel">
 <div class="section-head"><div><small>01 / ẢNH BÀN CỜ</small><h2>Đưa bàn cờ vào</h2></div></div>
 <div class="capture-actions"><label class="upload" for="imageInput"><span class="upload-icon">＋</span><strong>Chọn ảnh bàn cờ</strong><span>PNG, JPG, WEBP · Ảnh chụp màn hình</span></label><button id="shareScreen" class="primary share-button">▣ Chia sẻ màn hình</button></div><input id="imageInput" type="file" accept="image/*" hidden>
-<div id="screenPanel" class="screen-panel" hidden><div class="screen-head"><span id="screenState">Đang chia sẻ màn hình</span><div class="actions"><button id="captureFrame" class="secondary">Chụp khung hình</button><button id="stopShare" class="quiet">Dừng chia sẻ</button></div></div><video id="screenVideo" autoplay playsinline muted></video><p class="hint">Chọn cửa sổ hoặc màn hình có bàn cờ trong hộp thoại của trình duyệt. Khi bàn cờ hiển thị, nhấn “Chụp khung hình”.</p></div>
+<div id="screenPanel" class="screen-panel" hidden><div class="screen-head"><span id="screenState">Đang kết nối màn hình</span><div class="actions"><button id="captureFrame" class="secondary">Chụp ngay</button><button id="stopShare" class="quiet">Dừng chia sẻ</button></div></div><video id="screenVideo" autoplay playsinline muted></video><label class="scan-toggle"><input id="autoScan" type="checkbox" checked> Tự động lấy khung hình mỗi 1,5 giây khi trang đang mở</label><p class="hint" id="scanStatus">Đang chờ khung hình đầu tiên.</p><p class="hint">Lưu ý: tự lấy khung hình không đồng nghĩa đã nhận diện bàn cờ. Hiện chưa có mô hình AI phân loại quân cờ được tích hợp.</p></div>
 <div id="imageWrap" class="image-wrap" hidden><img id="preview" alt="Ảnh bàn cờ đã chọn"><button id="clearImage" class="quiet">Xóa ảnh</button></div>
-<p class="hint" id="recognitionNote">Bạn có thể chia sẻ màn hình (nếu trình duyệt hỗ trợ) hoặc tải ảnh. Chụp khung hình xong cần kiểm tra/chỉnh FEN trước khi phân tích.</p>
+<p class="hint" id="recognitionNote">Có thể tải ảnh hoặc chia sẻ màn hình. Khi chia sẻ, ứng dụng tự lấy khung hình trong lúc trang còn hoạt động; hiện chưa tự nhận diện quân cờ.</p>
 </section>
 <section class="panel">
 <div class="section-head"><div><small>02 / VỊ TRÍ</small><h2>Kiểm tra bàn cờ</h2></div><button id="resetBoard" class="quiet">Vị trí ban đầu</button></div>
