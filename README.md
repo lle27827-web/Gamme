@@ -35,12 +35,12 @@ Import `lle27827-web/Gamme` in Vercel. Framework preset: **Other**. Build comman
 - The browser lazily loads the fenshot ONNX model and ONNX Runtime Web from jsDelivr on the first recognition request. Images are processed in the browser; they are not uploaded to this app server.
 - Use **Nhận diện bàn cờ** after uploading a screenshot, or start screen sharing. While the page is active, auto-scan checks the shared screen periodically and starts Stockfish analysis when a new reliable position is detected.
 - The recognizer is intended for flat 2D digital chessboards and screenshots. It does not reliably support angled photographs of physical boards or 3D/perspective piece sets. Review low-confidence positions manually.
-- The recognizer cannot know whose turn it is from every screenshot. Select the side to move manually before relying on engine output. The app does not guess the side to move by toggling it between screenshots. Castling rights are inferred from king/rook home squares because a still image does not contain game history.
+- The recognizer cannot know whose turn it is from every screenshot. Select the side to move manually before relying on engine output. The app does not guess the side to move by toggling it between screenshots. The app does not infer castling rights from a still image; recognized positions use no castling rights by default. Set full FEN metadata manually when castling or en-passant history matters. The user must explicitly confirm the side to move before analysis starts.
 - Continuous screen capture remains subject to iOS foreground/background restrictions. Switching away from Safari may pause or suspend scanning.
 
 
 ## Validation notes
 
-- The recognizer module is checked at runtime for the expected exported functions before use. This prevents a missing/incompatible package export from being silently treated as a successful recognition.
+- The recognizer module is checked at runtime for the documented exports (`createRecognizer`, `resolveOrientation`, and `placementToFen`) before use. This prevents a missing/incompatible package export from being silently treated as a successful recognition.
 - A changed screenshot does not automatically flip the side to move. The player must select White or Black in the side-to-move control; screenshot changes can be caused by animation, board flipping, or recognition noise.
 - Repository changes alone do not prove that the external ONNX model, Stockfish CDN worker, or screen capture works on a particular iPhone. Validate on the target device and chess app before relying on live suggestions.
