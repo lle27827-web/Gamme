@@ -15,7 +15,7 @@ $("resetBoard").onclick=()=>setFen(initial);
 $("imageInput").onchange=async e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);$("preview").src=u;$("imageWrap").hidden=false;$("recognitionNote").textContent="Đã tải ảnh. Bắt đầu AI nhận diện bàn cờ…";await recognizeSource(f,false)};
 $("clearImage").onclick=()=>{$("imageInput").value="";$("imageWrap").hidden=true;$("preview").removeAttribute("src")};
 let screenStream=null,scanTimer=null,lastFrameAt=0,analysisBusy=false,pendingAnalysisFen=null,pwaRegistration=null;
-let chessModule=null,lastTrustedFen=null;
+let chessModule=null,lastTrustedFen=null,lastSpeechText="",lastEvaluationText="";
 function checkScreenCaptureSupport(){const secure=window.isSecureContext;const supported=!!(navigator.mediaDevices&&typeof navigator.mediaDevices.getDisplayMedia==="function");const el=$("screenSupportStatus");if(!secure){el.textContent="Cần mở ứng dụng bằng địa chỉ HTTPS an toàn để dùng chia sẻ màn hình.";$("shareScreen").disabled=true;return}if(supported){el.textContent="Thiết bị có hỗ trợ chia sẻ màn hình qua trình duyệt. Trên iPhone, hãy dùng Safari iOS 27 trở lên và chấp thuận hộp thoại chia sẻ của iOS.";$("shareScreen").disabled=false}else{el.textContent="Trình duyệt hiện tại chưa hỗ trợ API chia sẻ màn hình. Hãy thử Safari iOS 27 trở lên; nếu vẫn không có, dùng tải ảnh bàn cờ.";$("shareScreen").disabled=true}}
 function captureCurrentFrame(manual=false){const v=$("screenVideo");if(!v.videoWidth||!v.videoHeight)return false;const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d",{alpha:false}).drawImage(v,0,0);$("preview").src=c.toDataURL("image/jpeg",0.82);$("imageWrap").hidden=false;lastFrameAt=Date.now();$("scanStatus").textContent=(manual?"Đã chụp thủ công":"Đã lấy khung hình")+" · "+new Date(lastFrameAt).toLocaleTimeString("vi-VN")+" · "+v.videoWidth+"×"+v.videoHeight;return true}
 function stopAutoScan(){if(scanTimer){clearInterval(scanTimer);scanTimer=null}}
@@ -149,7 +149,7 @@ $("recognizeBoard").onclick=async()=>{
  }else{$("recognitionNote").textContent="Hãy tải ảnh bàn cờ hoặc bắt đầu chia sẻ màn hình trước."}
 };
 
-function startEngine(){if(engine&&engineReady)return Promise.resolve();if(engine&& !engineReady){engine.terminate();engine=null}return new Promise((resolve,reject)=>{try{const code='importScripts("https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js");';const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));engine=new Worker(url);let timer=setTimeout(()=>reject(Error("Engine khởi động quá lâu. Hãy thử tải lại trang.")),20000);engine.onmessage=e=>{const line=String(e.data);if(line==="uciok"){engine.postMessage("isready")}if(line==="readyok"){clearTimeout(timer);engineReady=true;resolve()}if(line.startsWith("info depth")){const m=line.match(/depth (\d+).*?score (cp|mate) (-?\d+).*? pv ([a-h][1-8][a-h][1-8][qrbn]?)/);if(m)$("analysis").innerHTML='<div class="eval">Độ sâu '+m[1]+' · '+(m[2]==="mate"?"Chiếu hết trong "+m[3]:"Đánh giá "+(Number(m[3])/100).toFixed(2))+'</div><div class="best">'+m[4]+'</div><div class="muted">Nước đi tốt nhất tạm thời (tọa độ ô)</div>'}if(line.startsWith("bestmove")){const m=line.match(/bestmove (\S+)/);analysisBusy=false;if(m&&m[1]!=="(none)"&&!pendingAnalysisFen){lastResult=m[1];$("analysis").insertAdjacentHTML("beforeend","<p class='eval'>Nước đi tốt nhất (ô đi → ô đến): <b>"+m[1]+"</b></p>");$("analyze").disabled=false;$("engineState").textContent="Phân tích xong";notifyBestMove(m[1]);if(screenStream&&$("autoScan").checked)speakBestMove(m[1]);}if(pendingAnalysisFen)runPendingAnalysis();}};engine.onerror=()=>{clearTimeout(timer);engineReady=false;engine=null;reject(Error("Không tải được engine từ CDN."))};engine.postMessage("uci")}catch(e){reject(e)}})}
+function startEngine(){if(engine&&engineReady)return Promise.resolve();if(engine&& !engineReady){engine.terminate();engine=null}return new Promise((resolve,reject)=>{try{const code='importScripts("https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js");';const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));engine=new Worker(url);let timer=setTimeout(()=>reject(Error("Engine khởi động quá lâu. Hãy thử tải lại trang.")),20000);engine.onmessage=e=>{const line=String(e.data);if(line==="uciok"){engine.postMessage("isready")}if(line==="readyok"){clearTimeout(timer);engineReady=true;resolve()}if(line.startsWith("info depth")){const m=line.match(/depth (\d+).*?score (cp|mate) (-?\d+).*? pv ([a-h][1-8][a-h][1-8][qrbn]?)/);if(m){lastEvaluationText=m[2]==="mate"?"đánh giá chiếu hết trong "+m[3]+" nước":("đánh giá "+(Number(m[3])/100).toFixed(2));$("analysis").innerHTML='<div class="eval">Độ sâu '+m[1]+' · '+(m[2]==="mate"?"Chiếu hết trong "+m[3]:"Đánh giá "+(Number(m[3])/100).toFixed(2))+'</div><div class="best">'+m[4]+'</div><div class="muted">Nước đi tốt nhất tạm thời (tọa độ ô)</div>'}}if(line.startsWith("bestmove")){const m=line.match(/bestmove (\S+)/);analysisBusy=false;if(m&&m[1]!=="(none)"&&!pendingAnalysisFen){lastResult=m[1];lastSpeechText=buildSpokenResult(m[1],lastEvaluationText);$("analysis").insertAdjacentHTML("beforeend","<p class='eval'>Nước đi tốt nhất (ô đi → ô đến): <b>"+m[1]+"</b></p>");$("analyze").disabled=false;$("engineState").textContent="Phân tích xong";notifyBestMove(m[1]);if(screenStream&&$("autoScan").checked&&$("autoRead").checked)speakText(lastSpeechText);}if(pendingAnalysisFen)runPendingAnalysis();}};engine.onerror=()=>{clearTimeout(timer);engineReady=false;engine=null;reject(Error("Không tải được engine từ CDN."))};engine.postMessage("uci")}catch(e){reject(e)}})}
 $("turnConfirmed").onchange=()=>{
  if($("turnConfirmed").checked){
   turn=$("turn").value;
@@ -164,18 +164,31 @@ $("turnConfirmed").onchange=()=>{
  }else{lastTrustedFen=null;$("engineState").textContent="Chờ xác nhận lượt đi";}
 };
 $("analyze").onclick=analyzePosition;
-function speakBestMove(move){
- const spoken=move.length>=4
-  ?move.slice(0,2)+" đến "+move.slice(2,4)+(move.length>4?" phong cấp thành "+({q:"hậu",r:"xe",b:"tượng",n:"mã"}[move[4]]||""):"")
-  :move;
- if(!("speechSynthesis" in window))return;
- const utterance=new SpeechSynthesisUtterance("Nước đi tốt nhất là "+spoken);
- utterance.lang="vi-VN";utterance.rate=0.92;
- speechSynthesis.cancel();speechSynthesis.speak(utterance);
+function squareName(square){
+ if(!/^[a-h][1-8]$/.test(square))return square;
+ const filesVi={a:"a",b:"bê",c:"xê",d:"dê",e:"e",f:"ép",g:"giê",h:"hát"};
+ return "ô "+filesVi[square[0]]+" "+square[1];
 }
+function buildSpokenResult(move,evaluation){
+ const from=squareName(move.slice(0,2)),to=squareName(move.slice(2,4));
+ const promotion=move.length>4?" phong cấp thành "+({q:"hậu",r:"xe",b:"tượng",n:"mã"}[move[4]]||""):"";
+ return "Phân tích hoàn tất. Nước đi tốt nhất là từ "+from+" đến "+to+promotion+". "+(evaluation||"");
+}
+function speakText(text){
+ if(!text||!("speechSynthesis" in window))return false;
+ try{
+  speechSynthesis.cancel();
+  const utterance=new SpeechSynthesisUtterance(text);
+  utterance.lang="vi-VN";utterance.rate=0.9;utterance.pitch=1;
+  utterance.onerror=e=>console.warn("Giọng đọc không phát được:",e.error);
+  speechSynthesis.speak(utterance);return true;
+ }catch(e){console.warn("Không thể đọc kết quả:",e);return false}
+}
+function speakBestMove(move){lastSpeechText=buildSpokenResult(move,lastEvaluationText);return speakText(lastSpeechText)}
+
 $("speak").onclick=()=>{
  if(!lastResult){alert("Chưa có kết quả phân tích.");return}
- speakBestMove(lastResult)
+ speakText(lastSpeechText||buildSpokenResult(lastResult,lastEvaluationText))
 };
 picker();setFen(initial);checkScreenCaptureSupport();
 if("serviceWorker" in navigator)window.addEventListener("load",async()=>{try{pwaRegistration=await navigator.serviceWorker.register("./sw.js")}catch(e){console.warn("Service worker registration failed",e)}});
