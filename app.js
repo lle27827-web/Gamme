@@ -68,7 +68,7 @@ async function recognizeSource(source,auto=false){
   lastRecognizedPlacement=placement;
   $("recognitionStatus").textContent="Đã nhận diện · độ tin cậy "+Math.round(result.meanConfidence*100)+"%";
   $("recognitionNote").textContent="Đã nhận diện đủ 64 ô. Hãy xác nhận đúng bên đang tới lượt (Trắng/Đen), vì ảnh không luôn thể hiện được lượt đi. AI đã đặt quân lên bàn cờ để bạn kiểm tra.";
-  if(auto&&changed&&Date.now()-lastAutoAnalysisAt>2500){
+  if(changed&&Date.now()-lastAutoAnalysisAt>2500){
    lastAutoAnalysisAt=Date.now();
    analyzePosition();
   }
