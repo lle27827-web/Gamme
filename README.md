@@ -4,7 +4,7 @@ A browser-based chess assistant prototype (PWA-ready) for importing a chessboard
 
 ## Current status
 
-This repository contains an early web prototype. Image recognition is an integration point and is not represented as production-validated until a compatible model is installed and tested on target devices. The app includes manual FEN entry and board editing as a reliable fallback.
+This repository contains a web prototype with browser-side 2D chessboard recognition (fenshot + ONNX Runtime Web), manual FEN entry, board editing, and Stockfish analysis. Recognition is integrated but still requires validation on the target iPhone and the exact chess app/piece theme before it should be treated as production-reliable.
 
 ## Run locally
 
