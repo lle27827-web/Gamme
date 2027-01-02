@@ -43,3 +43,11 @@ Các kiểm tra mô phỏng này xác thực đường ống xử lý và luật
 ## Chạy và triển khai
 
 Mở bằng HTTPS hoặc triển khai repository như static site trên Vercel. Không cần backend hay secret. Các mô hình và engine được tải từ CDN khi sử dụng.
+
+## Trò chuyện bằng giọng nói (bản hội thoại đầu tiên)
+
+- Có nút bật/tắt micro để nhận câu hỏi tiếng Việt qua Web Speech Recognition khi trình duyệt hỗ trợ; nếu không, người dùng có thể nhập câu hỏi.
+- Câu hỏi và câu trả lời được giữ trong một lịch sử hội thoại ngắn ở giao diện.
+- Trợ lý trả lời dựa trên kết quả Stockfish gần nhất, hỗ trợ hỏi nước đi cho Trắng/Đen, hỏi lý do và yêu cầu phương án khác; nó nêu rõ khi dữ liệu hiện tại chưa đủ để giải thích biến sâu.
+- Câu trả lời được đọc bằng giọng TTS trên thiết bị.
+- Đây là lớp hội thoại theo ngữ cảnh cục bộ, chưa phải mô hình ngôn ngữ được fine-tune/huấn luyện riêng. Nhận dạng giọng nói phụ thuộc API và quyền micro của trình duyệt; iOS có thể hạn chế hoạt động khi ứng dụng xuống nền. Không thể đảm bảo nghe liên tục khi rời Safari hoặc khóa thiết bị.
