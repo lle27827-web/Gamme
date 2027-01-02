@@ -226,5 +226,5 @@ $("speak").onclick=()=>{
  if(!lastResult){alert("Chưa có kết quả phân tích.");return}
  speakText(lastSpeechText||buildSpokenResult(lastResult,lastEvaluationText))
 };
-if($("board"))$("board").hidden=true;if($("piecePicker"))$("piecePicker").hidden=true;if($("fen"))$("fen").hidden=true;if($("turn"))$("turn").parentElement.hidden=true;if($("turnConfirmed"))$("turnConfirmed").parentElement.hidden=true;if($("applyFen"))$("applyFen").hidden=true;if($("copyFen"))$("copyFen").hidden=true;if($("resetBoard"))$("resetBoard").hidden=true;checkScreenCaptureSupport();
+checkScreenCaptureSupport();
 if("serviceWorker" in navigator)window.addEventListener("load",async()=>{try{pwaRegistration=await navigator.serviceWorker.register("./sw.js")}catch(e){console.warn("Service worker registration failed",e)}});
