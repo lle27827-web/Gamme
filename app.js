@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const glyph={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
 const files="abcdefgh";
-let engine=null,engineReady=false,enginePromise=null,engineTestResolve=null,lastResult="",recognizer=null,recognizerModule=null,recognitionBusy=false,lastRecognizedPlacement="",screenStream=null,scanTimer=null,lastFrameAt=0,analysisBusy=false,pwaRegistration=null,chessModule=null,lastSpeechText="",lastEvaluationText="",calibrationPlacement=null,dualAnalysis=null;
+let engine=null,engineReady=false,enginePromise=null,engineTestResolve=null,lastResult="",recognizer=null,recognizerModule=null,recognitionBusy=false,lastRecognizedPlacement="",screenStream=null,scanTimer=null,lastFrameAt=0,analysisBusy=false,pwaRegistration=null,chessModule=null,lastSpeechText="",lastEvaluationText="",calibrationPlacement=null,selectedVoiceURI="",dualAnalysis=null;
 function parseFen(fen){
  const parts=fen.trim().split(/\s+/),placement=parts[0];
  if(!placement)throw Error("FEN không có vị trí quân cờ.");
@@ -159,7 +159,7 @@ function finishDualAnalysis(){
  const d=dualAnalysis;if(!d)return;const w=d.results.w,b=d.results.b;
  $("analysis").innerHTML="<div class='side-result'><h3>Trắng · nước tốt nhất</h3><div class='best'>"+(w?w.move:"Không có")+"</div><div class='eval'>"+(w?w.evaluation:"")+"</div></div><div class='side-result'><h3>Đen · nước tốt nhất</h3><div class='best'>"+(b?b.move:"Không có")+"</div><div class='eval'>"+(b?b.evaluation:"")+"</div></div>";
  $("engineState").textContent="Đã phân tích cả hai bên";lastResult=(w?w.move:"")+(b?" | "+b.move:"");
- lastSpeechText="Phân tích hoàn tất. Nước tốt nhất cho Trắng: "+(w?w.move:"không có")+". "+(w?w.evaluation:"")+". Nước tốt nhất cho Đen: "+(b?b.move:"không có")+". "+(b?b.evaluation:"")+".";
+ lastSpeechText=buildFullSpokenAnalysis(w,b);
  $("analyze").disabled=false;if(d.auto){notifyBestMove("Trắng: "+(w?w.move:"không có")+" · Đen: "+(b?b.move:"không có"));if($("autoRead").checked)speakText(lastSpeechText);}dualAnalysis=null;
 }
 $("recognizeBoard").onclick=async()=>{
@@ -214,7 +214,7 @@ function startEngine(){
       const done=engineTestResolve;engineTestResolve=null;done(m&&m[1]&&m[1]!=="(none)"?m[1]:null);
      }else if(dualAnalysis&&dualAnalysis.active){
       const active=dualAnalysis.active;
-      dualAnalysis.results[active.side]={move:m&&m[1]!=="(none)"?m[1]:"Không có",evaluation:dualAnalysis.activeEval};
+      dualAnalysis.results[active.side]={move:m&&m[1]!=="(none)"?m[1]:"Không có",evaluation:dualAnalysis.activeEval,fen:active.fen};
       dualAnalysis.active=null;
      }
      // Always resume the current queue. A newer screen position may have
@@ -308,26 +308,54 @@ function squareName(square){
  const filesVi={a:"a",b:"bê",c:"xê",d:"dê",e:"e",f:"ép",g:"giê",h:"hát"};
  return "ô "+filesVi[square[0]]+" "+square[1];
 }
-function buildSpokenResult(move,evaluation){
+function spokenMove(fen,move,side){
+ if(!move||move==="Không có")return "Không tìm thấy nước đi hợp lệ.";
+ const pieceNames={K:"vua",Q:"hậu",R:"xe",B:"tượng",N:"mã",P:"tốt",k:"vua",q:"hậu",r:"xe",b:"tượng",n:"mã",p:"tốt"};
+ let pieceName="quân";
+ try{const parsed=parseFen(fen);const sq=move.slice(0,2),index=(8-Number(sq[1]))*8+"abcdefgh".indexOf(sq[0]);pieceName=pieceNames[parsed.board[index]]||pieceName;}catch(e){}
  const from=squareName(move.slice(0,2)),to=squareName(move.slice(2,4));
- const promotion=move.length>4?" phong cấp thành "+({q:"hậu",r:"xe",b:"tượng",n:"mã"}[move[4]]||""):"";
- return "Phân tích hoàn tất. Nước đi tốt nhất là từ "+from+" đến "+to+promotion+". "+(evaluation||"");
+ const promotion=move.length>4?" và phong cấp thành "+({q:"hậu",r:"xe",b:"tượng",n:"mã"}[move[4]]||""):"";
+ return "Bên "+(side==="w"?"Trắng":"Đen")+". Nên đi "+pieceName+" từ "+from+" đến "+to+promotion+".";
+}
+function buildFullSpokenAnalysis(w,b){
+ return "Đã phân tích xong thế cờ. "+(w?spokenMove(w.fen,w.move,"w"):"Chưa có nước đi cho bên Trắng.")+" "+(w&&w.evaluation?w.evaluation+". ":"")+(b?spokenMove(b.fen,b.move,"b"):"Chưa có nước đi cho bên Đen.")+" "+(b&&b.evaluation?b.evaluation+". ":"")+"Đây là hai phương án giả định độc lập cho từng bên.";
+}
+function refreshVoiceList(){
+ if(!("speechSynthesis" in window))return;
+ const select=$("voiceChoice");if(!select)return;
+ const voices=speechSynthesis.getVoices();
+ const vi=voices.filter(v=>(v.lang||"").toLowerCase().startsWith("vi"));
+ const list=vi.length?vi:voices;
+ select.innerHTML="";
+ const auto=document.createElement("option");auto.value="";auto.textContent=vi.length?"Tự động · giọng tiếng Việt":"Tự động · giọng thiết bị";select.append(auto);
+ list.forEach(v=>{const o=document.createElement("option");o.value=v.voiceURI;o.textContent=v.name+" · "+v.lang;select.append(o)});
+ select.value=selectedVoiceURI;
+ $("voiceStatus").textContent=vi.length?"Tìm thấy "+vi.length+" giọng tiếng Việt trên thiết bị.":"Thiết bị chưa cung cấp giọng tiếng Việt; có thể cài thêm giọng trong cài đặt hệ thống.";
 }
 function speakText(text){
- if(!text||!("speechSynthesis" in window))return false;
+ if(!text||!("speechSynthesis" in window)){if($("voiceStatus"))$("voiceStatus").textContent="Trình duyệt không hỗ trợ đọc văn bản.";return false}
  try{
   speechSynthesis.cancel();
   const utterance=new SpeechSynthesisUtterance(text);
-  utterance.lang="vi-VN";utterance.rate=0.9;utterance.pitch=1;
-  utterance.onerror=e=>console.warn("Giọng đọc không phát được:",e.error);
+  utterance.lang="vi-VN";utterance.rate=Number($("voiceRate")?.value||0.9);utterance.pitch=1;
+  const voice=speechSynthesis.getVoices().find(v=>v.voiceURI===selectedVoiceURI)||speechSynthesis.getVoices().find(v=>(v.lang||"").toLowerCase().startsWith("vi"));
+  if(voice)utterance.voice=voice;
+  utterance.onstart=()=>{$("voiceStatus").textContent="Đang đọc phân tích bằng giọng nói."};
+  utterance.onend=()=>{$("voiceStatus").textContent="Đã đọc xong."};
+  utterance.onerror=e=>{$("voiceStatus").textContent="Không phát được giọng đọc: "+e.error;};
   speechSynthesis.speak(utterance);return true;
  }catch(e){console.warn("Không thể đọc kết quả:",e);return false}
 }
-function speakBestMove(move){lastSpeechText=buildSpokenResult(move,lastEvaluationText);return speakText(lastSpeechText)}
-
+$("voiceChoice").onchange=e=>{selectedVoiceURI=e.target.value};
+$("voiceRate").onchange=()=>{};
+$("enableVoice").onclick=()=>{
+ if(!("speechSynthesis" in window)){$("voiceStatus").textContent="Trình duyệt không hỗ trợ giọng nói.";return}
+ refreshVoiceList();speakText("Xin chào. Trợ lý cờ vua đã sẵn sàng. Tôi sẽ đọc thế cờ và các nước đi tốt nhất bằng tiếng Việt khi có kết quả phân tích.");
+};
+if("speechSynthesis" in window){refreshVoiceList();speechSynthesis.onvoiceschanged=refreshVoiceList;}
 $("speak").onclick=()=>{
  if(!lastResult){alert("Chưa có kết quả phân tích.");return}
- speakText(lastSpeechText||buildSpokenResult(lastResult,lastEvaluationText))
+ speakText(lastSpeechText||"Chưa có nội dung phân tích để đọc.");
 };
 checkScreenCaptureSupport();
 if("serviceWorker" in navigator)window.addEventListener("load",async()=>{try{pwaRegistration=await navigator.serviceWorker.register("./sw.js")}catch(e){console.warn("Service worker registration failed",e)}});
