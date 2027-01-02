@@ -1,31 +1,45 @@
 # Chess AI Web
 
-Trợ lý cờ vua chạy trên trình duyệt, nhận diện bàn cờ từ ảnh và khung hình chia sẻ màn hình, sau đó dùng Stockfish phân tích.
+Ứng dụng web/PWA nhận diện bàn cờ từ ảnh hoặc khung hình chia sẻ màn hình, sau đó dùng Stockfish tìm nước đi tốt nhất cho từng bên. Ứng dụng không có bàn cờ chỉnh sửa hoặc nhập quân thủ công.
 
 ## Luồng sử dụng
 
-1. Tải lên ảnh chụp bàn cờ. AI nhận diện hướng bàn, 64 ô và quân cờ bằng FENShot/ONNX Runtime Web.
-2. Ứng dụng lưu vị trí nhận diện làm ảnh tham chiếu và hiển thị danh sách quân cờ theo tọa độ ô.
-3. Chia sẻ màn hình của ứng dụng cờ. Mỗi 2,5 giây, trình duyệt chụp một khung hình và chuyển qua đúng pipeline nhận diện ảnh đã dùng ở bước 1.
-4. Khi nhận diện được vị trí mới với độ tin cậy đủ cao, Stockfish phân tích độc lập phương án tốt nhất cho Trắng và Đen; kết quả hiển thị trong cùng khu vực và có thể đọc bằng giọng nói.
-5. Nếu vị trí không đổi hoặc độ tin cậy thấp, ứng dụng không tự tạo gợi ý mới để tránh phân tích nhầm.
+1. Tải lên ảnh chụp màn hình bàn cờ rõ, đủ bốn cạnh.
+2. Mô hình FENShot/ONNX đọc lưới 8×8, phân loại quân Trắng/Đen và trả về vị trí FEN cùng độ tin cậy.
+3. Ứng dụng kiểm tra kết quả; vị trí có độ tin cậy thấp sẽ bị từ chối thay vì tự đoán.
+4. Stockfish phân tích cùng vị trí hai lần: giả định Trắng đi và giả định Đen đi. Hai kết quả hiển thị trong cùng vùng phân tích.
+5. Khi chia sẻ màn hình, trình duyệt chụp khung hình định kỳ và đưa qua cùng pipeline nhận diện ảnh. Khi vị trí mới được nhận diện đáng tin cậy, ứng dụng phân tích lại.
+6. Có thể bật đọc kết quả và thông báo hệ thống nếu trình duyệt cấp quyền.
+
+## Mô hình nhận diện và huấn luyện
+
+Ứng dụng tích hợp mô hình CNN FENShot đã được huấn luyện trước để phân loại các ô cờ, chạy trong trình duyệt qua ONNX Runtime Web. Đây không phải mô hình tự huấn luyện riêng từ đầu trong repository này. Dự án FENShot công khai mô tả quy trình huấn luyện từ dữ liệu tổng hợp gồm nhiều bộ quân cờ, giao diện bàn cờ và biến thể ảnh; mã huấn luyện gốc nằm trong repository của FENShot.
+
+Bảng mô phỏng/kiểm định trong ứng dụng:
+- Kiểm tra đủ 64 tọa độ từ a8 đến h1.
+- Bao phủ đủ 12 ký hiệu quân cờ Trắng/Đen.
+- Kiểm tra các thế mẫu: khai cuộc, trung cuộc, tàn cuộc, phong cấp và nhập thành.
+- Xác thực FEN và nước đi hợp lệ bằng chess.js.
+- Kiểm tra mô hình nhận diện có thể khởi tạo và Stockfish hoàn tất bắt tay UCI.
+
+Các kiểm tra mô phỏng này xác thực đường ống xử lý và luật cờ; chúng không thay thế đánh giá độ chính xác thị giác trên một tập ảnh bàn cờ thật đã gán nhãn.
+
+## Giới hạn kỹ thuật
+
+- Mô hình FENShot nhắm tới ảnh bàn cờ 2D/screenshot. Không đảm bảo đọc đúng bàn cờ vật lý chụp nghiêng, quân 3D, ảnh bị che hoặc giao diện quá nhỏ.
+- Ảnh tĩnh không thể xác định đầy đủ lịch sử ván. Quyền nhập thành được suy ra từ vị trí vua/xe; trạng thái bắt tốt qua đường và lịch sử nước đi có thể không đầy đủ.
+- Hai phân tích Trắng/Đen là hai lượt giả định độc lập trên cùng một vị trí, không phải khôi phục chính xác bên tới lượt thực tế.
+- Chia sẻ màn hình web phụ thuộc hỗ trợ của trình duyệt và quyền người dùng. iOS có thể tạm ngưng JavaScript khi Safari xuống nền hoặc thiết bị khóa; không thể cam kết quét và đọc liên tục ở nền.
+- Kiểm tra cú pháp và mô phỏng trong ứng dụng không thay thế thử nghiệm thực tế trên iPhone và các ứng dụng cờ cụ thể.
 
 ## Công nghệ
 
-- FENShot + ONNX Runtime Web: nhận diện lưới bàn cờ và phân loại quân cờ từ ảnh bàn cờ 2D.
-- Stockfish Web Worker: phân tích hai lượt giả định (Trắng đi và Đen đi) từ cùng vị trí được nhận diện.
-- SpeechSynthesis: đọc kết quả bằng tiếng Việt khi trình duyệt cho phép.
-- PWA service worker: cache giao diện web.
-
-## Giới hạn cần biết
-
-- Mô hình nhận diện hiện tại hướng tới bàn cờ số 2D, bàn cờ phẳng và ảnh chụp màn hình rõ nét. Không đảm bảo nhận diện bàn cờ vật lý chụp nghiêng hoặc quân cờ 3D/phối cảnh.
-- Phân tích riêng Trắng và Đen nghĩa là Stockfish được chạy hai lần trên cùng vị trí, lần lượt đặt bên tới lượt là Trắng rồi Đen. Ảnh tĩnh không cung cấp quyền nhập thành, lịch sử bắt tốt qua đường hoặc đầy đủ lịch sử ván; do đó metadata FEN được khởi tạo với quyền nhập thành/bắt tốt qua đường rỗng. Các thế cờ cần metadata lịch sử chính xác có thể cho kết quả khác.
-- Chỉ dùng khung hình có nhận diện đáng tin cậy. Nếu giao diện cờ bị che, hiệu ứng chuyển động, bàn cờ đổi hướng hoặc nhiều nước đi diễn ra giữa các lần chụp, kết quả nhận diện có thể không ổn định.
-- Chia sẻ màn hình trên web chỉ hoạt động khi trình duyệt hỗ trợ Screen Capture API và người dùng cấp quyền. Trên iOS, Safari có thể tạm ngưng JavaScript khi chạy nền hoặc khóa máy; không thể đảm bảo quét liên tục khi rời trang.
-- Giọng đọc cũng có thể bị iOS hạn chế khi trang ở nền hoặc thiết bị khóa.
-- Việc kiểm tra cú pháp mã không thay thế cho kiểm thử thực tế trên iPhone và ứng dụng cờ cụ thể.
+- FENShot + ONNX Runtime Web: nhận diện bàn cờ và quân cờ.
+- chess.js: kiểm tra FEN và luật đi quân.
+- Stockfish Web Worker: tìm nước đi.
+- SpeechSynthesis + Notifications: đọc và thông báo kết quả.
+- Service Worker: cache giao diện PWA.
 
 ## Chạy và triển khai
 
-Mở index.html trên trình duyệt hiện đại hoặc triển khai repository như static site. Không cần backend hoặc secret.
+Mở bằng HTTPS hoặc triển khai repository như static site trên Vercel. Không cần backend hay secret. Các mô hình và engine được tải từ CDN khi sử dụng.
