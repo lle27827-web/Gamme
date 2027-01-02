@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const glyph={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
 const files="abcdefgh";
-let engine=null,engineReady=false,enginePromise=null,engineTestResolve=null,lastResult="",recognizer=null,recognizerModule=null,recognitionBusy=false,lastRecognizedPlacement="",screenStream=null,scanTimer=null,lastFrameAt=0,analysisBusy=false,pwaRegistration=null,chessModule=null,lastSpeechText="",lastEvaluationText="",calibrationPlacement=null,selectedVoiceURI="",dualAnalysis=null;
+let engine=null,engineReady=false,enginePromise=null,engineTestResolve=null,lastResult="",recognizer=null,recognizerModule=null,recognitionBusy=false,lastRecognizedPlacement="",screenStream=null,scanTimer=null,lastFrameAt=0,analysisBusy=false,pwaRegistration=null,chessModule=null,lastSpeechText="",lastEvaluationText="",calibrationPlacement=null,selectedVoiceURI="",dualAnalysis=null,latestUtterance=null,scanGeneration=0;
 function parseFen(fen){
  const parts=fen.trim().split(/\s+/),placement=parts[0];
  if(!placement)throw Error("FEN không có vị trí quân cờ.");
@@ -26,16 +26,16 @@ $("clearImage").onclick=()=>{$("imageInput").value="";$("imageWrap").hidden=true
 
 function checkScreenCaptureSupport(){const secure=window.isSecureContext;const supported=!!(navigator.mediaDevices&&typeof navigator.mediaDevices.getDisplayMedia==="function");const el=$("screenSupportStatus");if(!secure){el.textContent="Cần mở ứng dụng bằng địa chỉ HTTPS an toàn để dùng chia sẻ màn hình.";$("shareScreen").disabled=true;return}if(supported){el.textContent="Thiết bị có hỗ trợ chia sẻ màn hình qua trình duyệt. Trên iPhone, hãy dùng Safari iOS 27 trở lên và chấp thuận hộp thoại chia sẻ của iOS.";$("shareScreen").disabled=false}else{el.textContent="Trình duyệt hiện tại chưa hỗ trợ API chia sẻ màn hình. Hãy thử Safari iOS 27 trở lên; nếu vẫn không có, dùng tải ảnh bàn cờ.";$("shareScreen").disabled=true}}
 function captureCurrentFrame(manual=false){const v=$("screenVideo");if(!v.videoWidth||!v.videoHeight)return false;const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d",{alpha:false}).drawImage(v,0,0);$("preview").src=c.toDataURL("image/jpeg",0.82);$("imageWrap").hidden=false;lastFrameAt=Date.now();$("scanStatus").textContent=(manual?"Đã chụp thủ công":"Đã lấy khung hình")+" · "+new Date(lastFrameAt).toLocaleTimeString("vi-VN")+" · "+v.videoWidth+"×"+v.videoHeight;return true}
-function stopAutoScan(){if(scanTimer){clearInterval(scanTimer);scanTimer=null}}
+function stopAutoScan(){scanGeneration++;if(scanTimer){clearTimeout(scanTimer);scanTimer=null}}
 async function processScreenFrame(auto=false){
  const video=$("screenVideo");
  if(!screenStream||!video.videoWidth||recognitionBusy)return false;
  const canvas=document.createElement("canvas");
- canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+ const scale=Math.min(1,1280/video.videoWidth);canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);
  const context=canvas.getContext("2d",{alpha:false});
  if(!context)return false;
- context.drawImage(video,0,0);
- $("preview").src=canvas.toDataURL("image/jpeg",0.88);
+ context.drawImage(video,0,0,canvas.width,canvas.height);
+ $("preview").src=canvas.toDataURL("image/jpeg",0.72);
  $("imageWrap").hidden=false;
  lastFrameAt=Date.now();
  $("scanStatus").textContent=(auto?"Tự động chụp và chuyển khung hình vào bộ nhận diện":"Đã chụp và chuyển khung hình vào bộ nhận diện")+" · "+new Date(lastFrameAt).toLocaleTimeString("vi-VN");
@@ -44,10 +44,17 @@ async function processScreenFrame(auto=false){
 }
 function startAutoScan(){
  stopAutoScan();
- if($("autoScan").checked&&screenStream){
-  $("scanStatus").textContent="Đang tự động chụp khung hình và đưa trực tiếp vào cùng bộ nhận diện/phân tích ảnh tải lên.";
-  scanTimer=setInterval(()=>{if(document.visibilityState==="visible")processScreenFrame(true)},2500);
- }
+ if(!screenStream)return;
+ const generation=++scanGeneration;
+ $("scanStatus").textContent="Đang quét liên tục · chỉ giữ khung hình mới nhất, tự thay thế khung cũ.";
+ const tick=async()=>{
+  if(generation!==scanGeneration||!screenStream)return;
+  if(document.visibilityState==="visible"&&!recognitionBusy){
+   try{await processScreenFrame(true)}catch(error){$("scanStatus").textContent="Đang chờ khung hình mới: "+(error.message||"lỗi xử lý")}
+  }
+  if(generation===scanGeneration&&screenStream)scanTimer=setTimeout(tick,1200);
+ };
+ scanTimer=setTimeout(tick,300);
 }
 async function requestAnalysisNotifications(){if(!("Notification" in window)){ $("scanStatus").textContent="Trình duyệt không hỗ trợ thông báo hệ thống.";return false;}if(Notification.permission==="granted")return true;if(Notification.permission==="denied"){ $("scanStatus").textContent="Thông báo đang bị chặn trong cài đặt trình duyệt.";return false;}try{const permission=await Notification.requestPermission();if(permission!=="granted")$("scanStatus").textContent="Bạn chưa cấp quyền thông báo.";return permission==="granted";}catch(e){return false;}}
 async function notifyBestMove(move){if(!("Notification" in window)||Notification.permission!=="granted")return;try{const reg=pwaRegistration||await navigator.serviceWorker.ready;await reg.showNotification("Chess AI · Có gợi ý mới",{body:"Nước đi tốt nhất: "+move+". Mở Chess AI để xem thế cờ và đánh giá.",tag:"chess-ai-best-move",renotify:true});}catch(e){console.warn("Không thể gửi thông báo:",e)}}
@@ -56,7 +63,7 @@ $("shareScreen").onclick=async()=>{if(!navigator.mediaDevices||!navigator.mediaD
 $("captureFrame").onclick=async()=>{if(!await processScreenFrame(false))$("scanStatus").textContent="Chưa nhận được hình ảnh màn hình hoặc bộ nhận diện đang xử lý khung hình trước.";};
 $("stopShare").onclick=stopScreenShare;
 $("autoScan").onchange=startAutoScan;
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")$("scanStatus").textContent="Trang đang ở nền: iOS có thể hạn chế hoặc tạm ngưng xử lý khung hình. Không thể đảm bảo quét liên tục nếu rời Safari hoặc khóa máy.";else if(screenStream){$("scanStatus").textContent="Trang đã hoạt động trở lại; tiếp tục chụp và phân tích khung hình.";processScreenFrame(true)}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){$("scanStatus").textContent="iOS có thể tạm ngưng chia sẻ và quét khi Safari ở nền hoặc màn hình khóa. Khung hình cũ sẽ không được lưu.";try{window.speechSynthesis?.pause()}catch(e){}}else{try{window.speechSynthesis?.resume()}catch(e){}if(screenStream){$("scanStatus").textContent="Đã quay lại Safari · tiếp tục quét khung hình mới nhất.";processScreenFrame(true);startAutoScan()}}});
 
 async function loadRecognizer(){
  if(recognizer)return recognizer;
@@ -160,7 +167,7 @@ function finishDualAnalysis(){
  const d=dualAnalysis;if(!d)return;const w=d.results.w,b=d.results.b;
  $("analysis").innerHTML="<div class='side-result'><h3>Trắng · nước tốt nhất</h3><div class='best'>"+(w?w.move:"Không có")+"</div><div class='eval'>"+(w?w.evaluation:"")+"</div></div><div class='side-result'><h3>Đen · nước tốt nhất</h3><div class='best'>"+(b?b.move:"Không có")+"</div><div class='eval'>"+(b?b.evaluation:"")+"</div></div>";
  $("engineState").textContent="Đã phân tích cả hai bên";lastResult=(w?w.move:"")+(b?" | "+b.move:"");
- lastSpeechText=buildFullSpokenAnalysis(w,b);latestAnalysisResults={w,b};latestAnalysisResults={w,b};
+ lastSpeechText=buildFullSpokenAnalysis(w,b);latestAnalysisResults={w,b};
  $("analyze").disabled=false;if(d.auto){notifyBestMove("Trắng: "+(w?w.move:"không có")+" · Đen: "+(b?b.move:"không có"));if($("autoRead").checked)speakText(lastSpeechText);}dualAnalysis=null;
 }
 $("recognizeBoard").onclick=async()=>{
@@ -347,13 +354,13 @@ function speakText(text){
  try{
   if(voiceRecognition&&voiceListening){try{voiceRecognition.stop()}catch(e){}}
   speechSynthesis.cancel();
-  const utterance=new SpeechSynthesisUtterance(text);
+  const utterance=new SpeechSynthesisUtterance(text);latestUtterance=utterance;
   utterance.lang="vi-VN";utterance.rate=Number($("voiceRate")?.value||0.9);utterance.pitch=1;
   const voice=speechSynthesis.getVoices().find(v=>v.voiceURI===selectedVoiceURI)||speechSynthesis.getVoices().find(v=>(v.lang||"").toLowerCase().startsWith("vi"));
   if(voice)utterance.voice=voice;
   utterance.onstart=()=>{$("voiceStatus").textContent="Trợ lý đang trả lời bằng giọng nói…"};
-  utterance.onend=()=>{if(voiceListening){$("voiceStatus").textContent="Đã trả lời xong. Tôi đang tiếp tục lắng nghe.";restartVoiceRecognition(650)}else $("voiceStatus").textContent="Đã đọc xong."};
-  utterance.onerror=e=>{$("voiceStatus").textContent="Không phát được giọng đọc: "+e.error;if(voiceListening)restartVoiceRecognition(700)};
+  utterance.onend=()=>{latestUtterance=null;if(voiceListening){$("voiceStatus").textContent="Đã trả lời xong. Tôi đang tiếp tục lắng nghe.";restartVoiceRecognition(650)}else $("voiceStatus").textContent="Đã đọc xong."};
+  utterance.onerror=e=>{latestUtterance=null;$("voiceStatus").textContent="Không phát được giọng đọc: "+e.error;if(voiceListening)restartVoiceRecognition(700)};
   speechSynthesis.speak(utterance);return true;
  }catch(e){console.warn("Không thể đọc kết quả:",e);if(voiceListening)restartVoiceRecognition(700);return false}
 }
