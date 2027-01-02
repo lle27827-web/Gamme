@@ -160,7 +160,7 @@ function finishDualAnalysis(){
  const d=dualAnalysis;if(!d)return;const w=d.results.w,b=d.results.b;
  $("analysis").innerHTML="<div class='side-result'><h3>Trắng · nước tốt nhất</h3><div class='best'>"+(w?w.move:"Không có")+"</div><div class='eval'>"+(w?w.evaluation:"")+"</div></div><div class='side-result'><h3>Đen · nước tốt nhất</h3><div class='best'>"+(b?b.move:"Không có")+"</div><div class='eval'>"+(b?b.evaluation:"")+"</div></div>";
  $("engineState").textContent="Đã phân tích cả hai bên";lastResult=(w?w.move:"")+(b?" | "+b.move:"");
- lastSpeechText=buildFullSpokenAnalysis(w,b);latestAnalysisResults={w,b};
+ lastSpeechText=buildFullSpokenAnalysis(w,b);latestAnalysisResults={w,b};latestAnalysisResults={w,b};
  $("analyze").disabled=false;if(d.auto){notifyBestMove("Trắng: "+(w?w.move:"không có")+" · Đen: "+(b?b.move:"không có"));if($("autoRead").checked)speakText(lastSpeechText);}dualAnalysis=null;
 }
 $("recognizeBoard").onclick=async()=>{
