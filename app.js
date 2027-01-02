@@ -31,16 +31,14 @@ async function processScreenFrame(auto=false){
  const video=$("screenVideo");
  if(!screenStream||!video.videoWidth||recognitionBusy)return false;
  const canvas=document.createElement("canvas");
- const scale=Math.min(1,1280/video.videoWidth);canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);
+ const scale=Math.min(1,1600/video.videoWidth);canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);
  const context=canvas.getContext("2d",{alpha:false});
  if(!context)return false;
  context.drawImage(video,0,0,canvas.width,canvas.height);
- $("preview").src=canvas.toDataURL("image/jpeg",0.72);
- $("imageWrap").hidden=false;
- lastFrameAt=Date.now();
- $("scanStatus").textContent=(auto?"Tự động chụp và chuyển khung hình vào bộ nhận diện":"Đã chụp và chuyển khung hình vào bộ nhận diện")+" · "+new Date(lastFrameAt).toLocaleTimeString("vi-VN");
- await recognizeSource(await createImageBitmap(canvas),auto);
- return true;
+ $("preview").src=canvas.toDataURL("image/jpeg",0.84);
+ $("imageWrap").hidden=false;lastFrameAt=Date.now();
+ $("scanStatus").textContent=(auto?"Đang tìm bàn cờ trong màn hình":"Đã chụp màn hình, đang tìm vùng bàn cờ")+" · "+new Date(lastFrameAt).toLocaleTimeString("vi-VN");
+ await recognizeSource(await createImageBitmap(canvas),auto);return true;
 }
 function startAutoScan(){
  stopAutoScan();
@@ -63,7 +61,10 @@ $("shareScreen").onclick=async()=>{if(!navigator.mediaDevices||!navigator.mediaD
 $("captureFrame").onclick=async()=>{if(!await processScreenFrame(false))$("scanStatus").textContent="Chưa nhận được hình ảnh màn hình hoặc bộ nhận diện đang xử lý khung hình trước.";};
 $("stopShare").onclick=stopScreenShare;
 
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){$("scanStatus").textContent="iOS có thể tạm ngưng chia sẻ và quét khi Safari ở nền hoặc màn hình khóa. Khung hình cũ sẽ không được lưu.";}else{try{window.speechSynthesis?.resume()}catch(e){}if(screenStream){$("scanStatus").textContent="Đã quay lại Safari · tiếp tục quét khung hình mới nhất.";processScreenFrame(true);startAutoScan()}}});
+function resumeDeviceSpeech(){if(!("speechSynthesis" in window))return;try{if(latestUtterance)speechSynthesis.resume()}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){$("scanStatus").textContent="Safari/iOS có thể tạm ngưng chia sẻ màn hình và quét khi ứng dụng ở nền hoặc khóa máy. Ứng dụng sẽ tiếp tục từ khung hình mới nhất khi bạn quay lại.";}else{resumeDeviceSpeech();if(screenStream){$("scanStatus").textContent="Đã quay lại Safari · tiếp tục quét bàn cờ.";processScreenFrame(true);startAutoScan()}}});
+window.addEventListener("pageshow",resumeDeviceSpeech);
+window.addEventListener("focus",resumeDeviceSpeech);
 
 async function loadRecognizer(){
  if(recognizer)return recognizer;
@@ -97,16 +98,38 @@ async function inferNextPosition(previousFen,nextPlacement){
  }
  return matches.length===1?matches[0]:null;
 }
+async function recognizeBestBoardCandidate(source,rec){
+ let base=source,ownsBase=false;
+ if(!(source&&((source.width&&source.height)||(source.videoWidth&&source.videoHeight)||(source.naturalWidth&&source.naturalHeight)))){base=await createImageBitmap(source);ownsBase=true}
+ const width=base.width||base.videoWidth||base.naturalWidth,height=base.height||base.videoHeight||base.naturalHeight;
+ const attempts=[base],created=[];
+ if(width>0&&height>0){
+  const minSide=Math.min(width,height),seen=new Set();
+  const addCrop=(ratio,xRatio,yRatio)=>{
+   const side=Math.max(96,Math.round(minSide*ratio)),x=Math.max(0,Math.min(width-side,Math.round((width-side)*xRatio))),y=Math.max(0,Math.min(height-side,Math.round((height-side)*yRatio)));
+   const key=[x,y,side].join(":");if(seen.has(key))return;seen.add(key);
+   const canvas=document.createElement("canvas");canvas.width=side;canvas.height=side;
+   canvas.getContext("2d",{alpha:false}).drawImage(base,x,y,side,side,0,0,side,side);
+   created.push(createImageBitmap(canvas));
+  };
+  for(const ratio of [.92,.80,.68,.56])addCrop(ratio,.5,.5);
+  for(const y of [0,.5,1])for(const x of [0,.5,1])addCrop(.70,x,y);
+  attempts.push(...await Promise.all(created));
+ }
+ let best=null;
+ try{for(const candidate of attempts){const result=await rec.recognize(candidate);if(result&&result.placement){if(!best||(Number(result.meanConfidence)||0)>(Number(best.meanConfidence)||0))best=result;if(result.reliable)return result}}return best}
+ finally{for(const candidate of attempts.slice(1)){try{candidate.close()}catch(e){}}if(ownsBase){try{base.close()}catch(e){}}}
+}
 async function recognizeSource(source,auto=false){
  if(recognitionBusy||(auto&&document.visibilityState!=="visible"))return;
  recognitionBusy=true;
  try{
   $("recognitionStatus").textContent="AI đang đọc lưới 8×8 và nhận diện quân cờ…";
-  const rec=await loadRecognizer(),result=await rec.recognize(source);
-  if(!result||!result.placement){$("recognitionStatus").textContent="Chưa nhận diện được";$("recognitionNote").textContent="Không tìm thấy bàn cờ đủ rõ. Hãy giữ trọn bốn cạnh bàn cờ trong ảnh.";return}
+  const rec=await loadRecognizer(),result=await recognizeBestBoardCandidate(source,rec);
+  if(!result||!result.placement){$("recognitionStatus").textContent="Chưa tìm thấy bàn cờ";$("recognitionNote").textContent="AI đã thử ảnh toàn màn hình và nhiều vùng cắt tự động nhưng chưa tìm thấy bàn cờ đủ rõ. Hãy phóng to bàn cờ hoặc giữ trọn bốn cạnh trong vùng chia sẻ.";return}
   const resolved=recognizerModule.resolveOrientation(result.placement),placement=typeof resolved==="string"?resolved:resolved.placement;
   const confidence=Math.round((result.meanConfidence||0)*100);
-  if(!result.reliable){$("recognitionStatus").textContent="Độ tin cậy thấp · "+confidence+"%";$("recognitionNote").textContent="Một số ô hoặc quân cờ chưa chắc chắn. Hãy chụp lại ảnh rõ hơn; AI không tự đoán.";return}
+  if(!result.reliable){$("recognitionStatus").textContent="Chưa đủ tin cậy · "+confidence+"%";$("recognitionNote").textContent="AI đã thử nhiều vùng ảnh nhưng một số quân cờ chưa chắc chắn. Chưa phân tích để tránh đưa ra nước đi sai; hãy phóng to bàn cờ.";return}
   const changed=placement!==lastRecognizedPlacement;
   lastRecognizedPlacement=placement;calibrationPlacement=placement;
   $("recognitionStatus").textContent="Đã đọc 64 ô · độ tin cậy "+confidence+"%";
@@ -349,19 +372,26 @@ function restartVoiceRecognition(delay=450){
   catch(e){/* The browser may still be closing the previous recognition session. onend will retry. */}
  },delay);
 }
+let speechQueue=[],speechQueueToken=0;
+function speakNextChunk(token){
+ if(token!==speechQueueToken)return;
+ const chunk=speechQueue.shift();
+ if(!chunk){latestUtterance=null;if(voiceListening){$("voiceStatus").textContent="Đã trả lời xong. Tôi đang tiếp tục lắng nghe.";restartVoiceRecognition(650)}else $("voiceStatus").textContent="Đã đọc xong.";return}
+ const utterance=new SpeechSynthesisUtterance(chunk);latestUtterance=utterance;utterance.lang="vi-VN";utterance.rate=Number($("voiceRate")?.value||0.9);utterance.pitch=1;
+ const voice=speechSynthesis.getVoices().find(v=>v.voiceURI===selectedVoiceURI)||speechSynthesis.getVoices().find(v=>(v.lang||"").toLowerCase().startsWith("vi"));if(voice)utterance.voice=voice;
+ utterance.onstart=()=>{$("voiceStatus").textContent="Trợ lý đang trả lời bằng giọng nói…"};
+ utterance.onend=()=>{latestUtterance=null;speakNextChunk(token)};
+ utterance.onerror=e=>{$("voiceStatus").textContent="Giọng đọc bị gián đoạn: "+e.error;if(token===speechQueueToken)speakNextChunk(token)};
+ speechSynthesis.speak(utterance);
+}
 function speakText(text){
  if(!text||!("speechSynthesis" in window)){if($("voiceStatus"))$("voiceStatus").textContent="Trình duyệt không hỗ trợ đọc văn bản.";return false}
  try{
   if(voiceRecognition&&voiceListening){try{voiceRecognition.stop()}catch(e){}}
-  speechSynthesis.cancel();
-  const utterance=new SpeechSynthesisUtterance(text);latestUtterance=utterance;
-  utterance.lang="vi-VN";utterance.rate=Number($("voiceRate")?.value||0.9);utterance.pitch=1;
-  const voice=speechSynthesis.getVoices().find(v=>v.voiceURI===selectedVoiceURI)||speechSynthesis.getVoices().find(v=>(v.lang||"").toLowerCase().startsWith("vi"));
-  if(voice)utterance.voice=voice;
-  utterance.onstart=()=>{$("voiceStatus").textContent="Trợ lý đang trả lời bằng giọng nói…"};
-  utterance.onend=()=>{latestUtterance=null;if(voiceListening){$("voiceStatus").textContent="Đã trả lời xong. Tôi đang tiếp tục lắng nghe.";restartVoiceRecognition(650)}else $("voiceStatus").textContent="Đã đọc xong."};
-  utterance.onerror=e=>{latestUtterance=null;$("voiceStatus").textContent="Không phát được giọng đọc: "+e.error;if(voiceListening)restartVoiceRecognition(700)};
-  speechSynthesis.speak(utterance);return true;
+  speechQueueToken++;const token=speechQueueToken;speechQueue=[];speechSynthesis.cancel();
+  const sentences=String(text).match(/[^.!?。！？]+[.!?。！？]?/g)||[String(text)];let chunk="";
+  for(const sentence of sentences){const part=sentence.trim();if(!part)continue;if((chunk+" "+part).trim().length>210&&chunk){speechQueue.push(chunk.trim());chunk=part}else chunk+=(chunk?" ":"")+part}
+  if(chunk)speechQueue.push(chunk.trim());speakNextChunk(token);return true;
  }catch(e){console.warn("Không thể đọc kết quả:",e);if(voiceListening)restartVoiceRecognition(700);return false}
 }
 $("voiceChoice").onchange=e=>{selectedVoiceURI=e.target.value};
