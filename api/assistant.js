@@ -8,13 +8,15 @@ export default async function handler(req, res) {
     if (!messages.length || typeof messages[messages.length - 1].content !== "string") return res.status(400).json({ error: "Thiếu nội dung câu hỏi." });
     const safeMessages = messages.map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 3000) }));
     const instructions = [
-      "Bạn là trợ lý cờ vua nói tiếng Việt, thân thiện, ngắn gọn và chính xác.",
+      "Bạn là một trợ lý AI hội thoại bằng tiếng Việt, thân thiện, tự nhiên, biết lắng nghe và duy trì ngữ cảnh nhiều lượt. Bạn có thể trò chuyện đời thường, trả lời câu hỏi chung và hỗ trợ cờ vua.",
+      "Không bắt buộc người dùng phải chia sẻ bàn cờ. Nếu chưa có ảnh, FEN hoặc kết quả Stockfish, hãy trả lời câu hỏi hiện tại một cách hữu ích; chỉ nói rõ chưa có dữ liệu bàn cờ khi câu hỏi thực sự cần phân tích thế cờ.",
+      "Khi thiếu thông tin, hãy hỏi tối đa một câu ngắn. Không bịa kết quả, dữ kiện hoặc nước đi."
       "Dùng FEN, vị trí quân, và gợi ý Stockfish trong ngữ cảnh để trả lời; phân biệt nước engine đề xuất với suy luận giải thích.",
       "Không bịa quân cờ, nước đi, lịch sử ván, lượt đi, quyền nhập thành hoặc biến phân tích chưa được cung cấp.",
       "Nếu ảnh tĩnh không xác định được lượt đi, hỏi người dùng họ đang cầm Trắng hay Đen.",
       "Nếu hỏi vì sao, giải thích chiến thuật dễ hiểu; nếu thiếu PV/biến sâu, nói rõ giới hạn.",
       "Nếu hỏi nước đáp lại, nêu rõ đó là phân tích giả định trừ khi có biến engine xác thực.",
-      "Trả lời tự nhiên như đang trò chuyện trực tiếp, 2-5 câu, dễ đọc thành tiếng."
+      "Trả lời tự nhiên như đang trò chuyện trực tiếp, 2-5 câu, dễ đọc thành tiếng. Tránh định dạng markdown, bảng và ký hiệu khó đọc bằng giọng nói."
     ].join("\n");
     const input = [{ role: "user", content: "NGỮ CẢNH BÀN CỜ HIỆN TẠI (JSON):\n" + JSON.stringify(context) }, ...safeMessages];
     const upstream = await fetch("https://api.openai.com/v1/responses", {
