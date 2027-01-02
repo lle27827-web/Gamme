@@ -101,3 +101,33 @@ footer{padding:18px 0}
 @media(max-width:600px){
  .assistant-launch{min-height:58px;margin-top:10px;font-size:17px;padding:14px 12px}
 }
+
+
+/* Keep the assistant CTA directly beneath the screen-share button */
+.capture-actions #activateAssistant{
+ grid-column:1 / -1;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ width:100%;
+ min-height:64px;
+ margin:0;
+ padding:15px 18px;
+ border:2px solid var(--gold);
+ border-radius:13px;
+ background:var(--gold);
+ color:#17212a;
+ font-size:19px;
+ font-weight:900;
+ line-height:1.25;
+ text-align:center;
+ box-shadow:0 5px 18px #0003;
+}
+.capture-actions #activateAssistant.active{
+ background:#8dd6ae;
+ border-color:#8dd6ae;
+ color:#102019;
+}
+@media(max-width:700px){
+ .capture-actions #activateAssistant{min-height:62px;font-size:18px}
+}
