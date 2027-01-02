@@ -357,5 +357,60 @@ $("speak").onclick=()=>{
  if(!lastResult){alert("Chưa có kết quả phân tích.");return}
  speakText(lastSpeechText||"Chưa có nội dung phân tích để đọc.");
 };
-checkScreenCaptureSupport();
+
+let voiceRecognition=null,voiceListening=false,conversationHistory=[],lastSpokenSide="both";
+function addConversationMessage(role,message){
+ const log=$("conversationLog");if(!log)return;
+ const item=document.createElement("div");item.className="chat-message "+role;
+ const who=document.createElement("strong");who.textContent=role==="user"?"Bạn":"Trợ lý";item.append(who);
+ const body=document.createElement("p");body.textContent=message;item.append(body);log.append(item);log.scrollTop=log.scrollHeight;
+ conversationHistory.push({role,message});if(conversationHistory.length>16)conversationHistory.shift();
+}
+function currentAnalysisAnswer(question){
+ const q=question.toLowerCase(),d=dualAnalysis,results=d?d.results:{};
+ const w=results.w,b=results.b;
+ const hasW=!!w&&w.move&&w.move!=="Không có",hasB=!!b&&b.move&&b.move!=="Không có";
+ if(!hasW&&!hasB)return "Tôi chưa có kết quả phân tích mới nhất. Hãy bật chia sẻ màn hình, để tôi nhận diện bàn cờ rõ ràng rồi hỏi lại nhé.";
+ const wantsWhite=/trắng|white/.test(q),wantsBlack=/đen|black/.test(q);
+ const selected=wantsWhite?(hasW?w:null):wantsBlack?(hasB?b:null):null;
+ const fmt=(r,side)=>r?spokenMove(r.fen,r.move,side)+". "+(r.evaluation||"Chưa có đánh giá."):"Chưa có nước đi hợp lệ cho bên này.";
+ if(selected)return fmt(selected,wantsWhite?"w":"b");
+ if(/vì sao|tại sao|giải thích|why/.test(q)){
+  const target=lastSpokenSide==="w"?w:lastSpokenSide==="b"?b:(hasW?w:b),side=target===w?"w":"b";
+  if(!target)return "Tôi chưa có phương án để giải thích.";
+  return "Phương án tốt nhất hiện tại là "+fmt(target,side)+" Stockfish chọn nước này theo đánh giá tổng thể của thế cờ. Tôi chưa có biến chính nhiều nước trong dữ liệu hiện tại, nên không muốn bịa ra một lý do chiến thuật cụ thể.";
+ }
+ if(/khác|phương án|lựa chọn|alternative|another/.test(q)){
+  return "Hiện phiên bản này lưu nước tốt nhất của mỗi bên, chưa lưu danh sách các nước thay thế đã được Stockfish xếp hạng. Tôi có thể so sánh phương án Trắng và Đen: "+fmt(w,"w")+" "+fmt(b,"b");
+ }
+ if(/bên nào|đang tới lượt|lượt ai|whose turn/.test(q)){
+  return "Từ một ảnh bàn cờ đơn lẻ, tôi không thể xác định chắc chắn bên tới lượt vì ảnh không chứa lịch sử ván. Tôi đang có hai phân tích giả định: "+fmt(w,"w")+" "+fmt(b,"b")+" Bạn hãy nói rõ bạn đang cầm Trắng hay Đen để tôi tập trung gợi ý.";
+ }
+ return "Tôi đã nhận câu hỏi: "+question+". Theo thế cờ gần nhất, phương án Trắng là "+fmt(w,"w")+" Phương án Đen là "+fmt(b,"b")+" Bạn có thể hỏi tiếp bên Trắng đi thế nào, bên Đen đi thế nào, hoặc yêu cầu giải thích phương án.";
+}
+function handleVoiceQuestion(raw){
+ const question=String(raw||"").trim();if(!question)return;
+ addConversationMessage("user",question);
+ const answer=currentAnalysisAnswer(question);
+ if(/bên trắng|quân trắng|trắng/.test(question.toLowerCase()))lastSpokenSide="w";
+ else if(/bên đen|quân đen|đen/.test(question.toLowerCase()))lastSpokenSide="b";
+ addConversationMessage("assistant",answer);speakText(answer);
+}
+function setupVoiceConversation(){
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const mic=$("talkMic"),input=$("talkInput"),send=$("talkSend");
+ if(SpeechRecognition){
+  voiceRecognition=new SpeechRecognition();voiceRecognition.lang="vi-VN";voiceRecognition.continuous=true;voiceRecognition.interimResults=false;
+  voiceRecognition.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal){const t=e.results[i][0].transcript.trim();if(t)handleVoiceQuestion(t)}}};
+  voiceRecognition.onerror=e=>{$("voiceStatus").textContent="Lỗi nhận giọng nói: "+e.error+". Bạn vẫn có thể nhập câu hỏi.";};
+  voiceRecognition.onend=()=>{if(voiceListening){try{voiceRecognition.start()}catch(e){voiceListening=false;mic.textContent="🎙 Bật micro";}}else mic.textContent="🎙 Bật micro";};
+  mic.onclick=()=>{if(voiceListening){voiceListening=false;voiceRecognition.stop();mic.textContent="🎙 Bật micro";$("voiceStatus").textContent="Đã tắt micro.";return;}try{voiceListening=true;voiceRecognition.start();mic.textContent="■ Tắt micro";$("voiceStatus").textContent="Đang nghe. Hãy hỏi về thế cờ hiện tại."; }catch(e){voiceListening=false;$("voiceStatus").textContent="Không thể bật micro. Hãy thử lại hoặc nhập câu hỏi."; }};
+ }else{
+  mic.disabled=true;mic.textContent="Micro không hỗ trợ";
+  $("voiceStatus").textContent="Trình duyệt này chưa hỗ trợ nhận giọng nói trực tiếp. Bạn vẫn có thể nhập câu hỏi và nghe câu trả lời.";
+ }
+ send.onclick=()=>{handleVoiceQuestion(input.value);input.value="";};
+ input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();send.click();}});
+}
+\ncheckScreenCaptureSupport();\nsetupVoiceConversation();
 if("serviceWorker" in navigator)window.addEventListener("load",async()=>{try{pwaRegistration=await navigator.serviceWorker.register("./sw.js")}catch(e){console.warn("Service worker registration failed",e)}});
