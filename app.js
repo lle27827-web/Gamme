@@ -1,18 +1,29 @@
 const $=id=>document.getElementById(id);
 const glyph={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
-const initial="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-let squares=Array(64).fill(""),turn="w",castling="KQkq",selectedPiece="P",engine=null,engineReady=false,lastResult="",latestFen=initial,recognizer=null,recognizerModule=null,recognitionBusy=false,lastRecognizedPlacement="",lastAutoAnalysisAt=0;
 const files="abcdefgh";
-function parseFen(fen){const parts=fen.trim().split(/\s+/);if(parts.length<4)throw Error("FEN cần tối thiểu 4 trường.");const rows=parts[0].split("/");if(rows.length!==8)throw Error("FEN phải có 8 hàng.");const out=[];for(const row of rows){let count=0;for(const c of row){if(/[1-8]/.test(c)){count+=Number(c);for(let i=0;i<Number(c);i++)out.push("");}else if(glyph[c]){count++;out.push(c)}else throw Error("Ký tự FEN không hợp lệ.");}if(count!==8)throw Error("Mỗi hàng FEN phải có đúng 8 ô.");}return {board:out,turn:parts[1]==="b"?"b":"w",castling:parts[2]||"-"}}
-function toFen(){let rows=[];for(let r=0;r<8;r++){let s="",empty=0;for(let c=0;c<8;c++){const p=squares[r*8+c];if(!p)empty++;else{if(empty)s+=empty,empty=0;s+=p}}if(empty)s+=empty;rows.push(s)}return rows.join("/")+" "+turn+" "+castling+" - 0 1"}
-function render(){const b=$("board");b.innerHTML="";squares.forEach((p,i)=>{const el=document.createElement("button");el.className="square "+((Math.floor(i/8)+i%8)%2?"dark":"light")+(i===selectedSquare?" selected":"");el.type="button";el.textContent=glyph[p]||"";el.setAttribute("aria-label",files[i%8]+(8-Math.floor(i/8))+" "+(p||"trống"));el.onclick=()=>{squares[i]=selectedPiece==="."?"":selectedPiece;render()};b.append(el)});$("fen").value=toFen()}
-let selectedSquare=-1;
-function picker(){const p=$("piecePicker");p.innerHTML="";["K","Q","R","B","N","P","k","q","r","b","n","p","."].forEach(x=>{const bt=document.createElement("button");bt.textContent=x==="."?"⌫":glyph[x];bt.title=x==="."?"Xóa ô":x;bt.onclick=()=>{selectedPiece=x;[...p.children].forEach(c=>c.style.outline="");bt.style.outline="2px solid #e8bd70"};p.append(bt)});p.firstChild.click()}
-function setFen(v){const x=parseFen(v);squares=x.board;turn=x.turn;castling=x.castling;$("turn").value=turn;render()}
+let engine=null,engineReady=false,lastResult="",recognizer=null,recognizerModule=null,recognitionBusy=false,lastRecognizedPlacement="",screenStream=null,scanTimer=null,lastFrameAt=0,analysisBusy=false,pwaRegistration=null,chessModule=null,lastSpeechText="",lastEvaluationText="",calibrationPlacement=null,dualAnalysis=null;
+function parseFen(fen){
+ const parts=fen.trim().split(/\s+/),placement=parts[0];
+ if(!placement)throw Error("FEN không có vị trí quân cờ.");
+ const rows=placement.split("/");
+ if(rows.length!==8)throw Error("FEN phải có đúng 8 hàng.");
+ const board=[];
+ for(const row of rows){
+  let count=0;
+  for(const c of row){
+   if(/[1-8]/.test(c)){count+=Number(c);for(let i=0;i<Number(c);i++)board.push("");}
+   else if(glyph[c]){count++;board.push(c);}
+   else throw Error("Ký tự quân cờ không hợp lệ trong FEN: "+c);
+  }
+  if(count!==8)throw Error("Mỗi hàng FEN phải có đúng 8 ô.");
+ }
+ if(board.length!==64)throw Error("Vị trí không có đủ 64 ô.");
+ return {board,turn:parts[1]==="b"?"b":"w",castling:parts[2]||"-"};
+}
 $("imageInput").onchange=async e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);$("preview").src=u;$("imageWrap").hidden=false;$("recognitionNote").textContent="Đã tải ảnh. Bắt đầu AI nhận diện bàn cờ…";await recognizeSource(f,false)};
 $("clearImage").onclick=()=>{$("imageInput").value="";$("imageWrap").hidden=true;$("preview").removeAttribute("src")};
-let screenStream=null,scanTimer=null,lastFrameAt=0,analysisBusy=false,pendingAnalysisFen=null,pwaRegistration=null;
-let chessModule=null,lastTrustedFen=null,lastSpeechText="",lastEvaluationText="",calibrationPlacement=null,dualAnalysis=null;
+
+
 function checkScreenCaptureSupport(){const secure=window.isSecureContext;const supported=!!(navigator.mediaDevices&&typeof navigator.mediaDevices.getDisplayMedia==="function");const el=$("screenSupportStatus");if(!secure){el.textContent="Cần mở ứng dụng bằng địa chỉ HTTPS an toàn để dùng chia sẻ màn hình.";$("shareScreen").disabled=true;return}if(supported){el.textContent="Thiết bị có hỗ trợ chia sẻ màn hình qua trình duyệt. Trên iPhone, hãy dùng Safari iOS 27 trở lên và chấp thuận hộp thoại chia sẻ của iOS.";$("shareScreen").disabled=false}else{el.textContent="Trình duyệt hiện tại chưa hỗ trợ API chia sẻ màn hình. Hãy thử Safari iOS 27 trở lên; nếu vẫn không có, dùng tải ảnh bàn cờ.";$("shareScreen").disabled=true}}
 function captureCurrentFrame(manual=false){const v=$("screenVideo");if(!v.videoWidth||!v.videoHeight)return false;const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d",{alpha:false}).drawImage(v,0,0);$("preview").src=c.toDataURL("image/jpeg",0.82);$("imageWrap").hidden=false;lastFrameAt=Date.now();$("scanStatus").textContent=(manual?"Đã chụp thủ công":"Đã lấy khung hình")+" · "+new Date(lastFrameAt).toLocaleTimeString("vi-VN")+" · "+v.videoWidth+"×"+v.videoHeight;return true}
 function stopAutoScan(){if(scanTimer){clearInterval(scanTimer);scanTimer=null}}
@@ -41,7 +52,7 @@ function startAutoScan(){
 async function requestAnalysisNotifications(){if(!("Notification" in window)){ $("scanStatus").textContent="Trình duyệt không hỗ trợ thông báo hệ thống.";return false;}if(Notification.permission==="granted")return true;if(Notification.permission==="denied"){ $("scanStatus").textContent="Thông báo đang bị chặn trong cài đặt trình duyệt.";return false;}try{const permission=await Notification.requestPermission();if(permission!=="granted")$("scanStatus").textContent="Bạn chưa cấp quyền thông báo.";return permission==="granted";}catch(e){return false;}}
 async function notifyBestMove(move){if(!("Notification" in window)||Notification.permission!=="granted")return;try{const reg=pwaRegistration||await navigator.serviceWorker.ready;await reg.showNotification("Chess AI · Có gợi ý mới",{body:"Nước đi tốt nhất: "+move+". Mở Chess AI để xem thế cờ và đánh giá.",tag:"chess-ai-best-move",renotify:true});}catch(e){console.warn("Không thể gửi thông báo:",e)}}
 function stopScreenShare(){stopAutoScan();if(screenStream){screenStream.getTracks().forEach(track=>track.stop());screenStream=null}$("screenVideo").srcObject=null;$("screenPanel").hidden=true;$("shareScreen").disabled=false;$("shareScreen").textContent="▣ Chia sẻ màn hình"}
-$("shareScreen").onclick=async()=>{if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){$("recognitionNote").textContent="Trình duyệt này chưa cung cấp chức năng chia sẻ màn hình. Hãy thử mở bằng Safari phiên bản mới nhất hoặc tải ảnh bàn cờ.";return}try{await requestAnalysisNotifications();screenStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:10},audio:false});lastRecognizedPlacement=calibrationPlacement||"";lastTrustedFen=null;$("screenVideo").srcObject=screenStream;$("screenPanel").hidden=false;$("shareScreen").disabled=true;$("shareScreen").textContent="Đang chia sẻ…";$("screenState").textContent="Đã kết nối màn hình";await $("screenVideo").play();screenStream.getVideoTracks()[0].addEventListener("ended",stopScreenShare,{once:true});$("recognitionNote").textContent="Đã bắt đầu chia sẻ. Mỗi khung hình được chụp tự động và đưa vào đúng bộ nhận diện ảnh đang dùng cho ảnh tải lên; khi đã xác nhận lượt đi, các thế cờ mới sẽ tự động được phân tích và kết quả hiển thị trong mục Gợi ý nước đi.";await processScreenFrame(false);startAutoScan();}catch(e){$("recognitionNote").textContent=e.name==="NotAllowedError"?"Bạn đã hủy hoặc từ chối chia sẻ màn hình. Hãy cho phép chia sẻ rồi thử lại.":"Không thể chia sẻ màn hình trên trình duyệt này. Hãy thử tải ảnh bàn cờ."}};
+$("shareScreen").onclick=async()=>{if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){$("recognitionNote").textContent="Trình duyệt này chưa cung cấp chức năng chia sẻ màn hình. Hãy thử mở bằng Safari phiên bản mới nhất hoặc tải ảnh bàn cờ.";return}try{await requestAnalysisNotifications();screenStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:10},audio:false});lastRecognizedPlacement=calibrationPlacement||"";$("screenVideo").srcObject=screenStream;$("screenPanel").hidden=false;$("shareScreen").disabled=true;$("shareScreen").textContent="Đang chia sẻ…";$("screenState").textContent="Đã kết nối màn hình";await $("screenVideo").play();screenStream.getVideoTracks()[0].addEventListener("ended",stopScreenShare,{once:true});$("recognitionNote").textContent="Đã bắt đầu chia sẻ. Mỗi khung hình được chụp tự động và đưa vào đúng bộ nhận diện ảnh đang dùng cho ảnh tải lên; khi đã xác nhận lượt đi, các thế cờ mới sẽ tự động được phân tích và kết quả hiển thị trong mục Gợi ý nước đi.";await processScreenFrame(false);startAutoScan();}catch(e){$("recognitionNote").textContent=e.name==="NotAllowedError"?"Bạn đã hủy hoặc từ chối chia sẻ màn hình. Hãy cho phép chia sẻ rồi thử lại.":"Không thể chia sẻ màn hình trên trình duyệt này. Hãy thử tải ảnh bàn cờ."}};
 $("captureFrame").onclick=async()=>{if(!await processScreenFrame(false))$("scanStatus").textContent="Chưa nhận được hình ảnh màn hình hoặc bộ nhận diện đang xử lý khung hình trước.";};
 $("stopShare").onclick=stopScreenShare;
 $("autoScan").onchange=startAutoScan;
@@ -62,10 +73,6 @@ async function loadRecognizer(){
  return recognizer;
 }
 function placementOnly(fen){return fen.split(/\s+/)[0]}
-function updateBoardFromPlacement(placement){
- const parsed=parseFen(placement+" "+turn+" - - 0 1");
- squares=parsed.board;render();
-}
 async function loadChessRules(){
  if(chessModule)return chessModule;
  const mod=await import("https://esm.sh/chess.js@1.4.0?bundle");
@@ -133,30 +140,6 @@ function finishDualAnalysis(){
  lastSpeechText="Phân tích hoàn tất. Nước tốt nhất cho Trắng: "+(w?w.move:"không có")+". "+(w?w.evaluation:"")+". Nước tốt nhất cho Đen: "+(b?b.move:"không có")+". "+(b?b.evaluation:"")+".";
  $("analyze").disabled=false;if(d.auto&&$("autoRead").checked)speakText(lastSpeechText);dualAnalysis=null;
 }
-async function analyzePosition(){
- const fen=$("fen").value.trim();
- if(!$("turnConfirmed").checked){
-  $("engineState").textContent="Chờ xác nhận lượt đi";
-  $("analysis").textContent="Hãy chọn đúng bên đang tới lượt và đánh dấu xác nhận lượt đi trước khi phân tích.";
-  $("analyze").disabled=false;
-  return;
- }
- try{
-  parseFen(fen);pendingAnalysisFen=fen;$("analyze").disabled=true;
-  $("engineState").textContent="Đang khởi động AI phân tích…";
-  $("analysis").textContent="Đang tải Stockfish và chuẩn bị phân tích…";
-  await startEngine();
-  if(analysisBusy){engine.postMessage("stop");$("engineState").textContent="Đang cập nhật thế cờ mới…";return;}
-  runPendingAnalysis();
- }catch(e){$("analysis").textContent=e.message;$("engineState").textContent="Chưa sẵn sàng";$("analyze").disabled=false}
-}
-function runPendingAnalysis(){
- if(!pendingAnalysisFen||!engine||!engineReady||analysisBusy)return;
- const fen=pendingAnalysisFen;pendingAnalysisFen=null;analysisBusy=true;
- $("engineState").textContent="Đang phân tích thế cờ";
- $("analysis").textContent="Stockfish đang tìm nước đi tốt nhất…";
- engine.postMessage("ucinewgame");engine.postMessage("position fen "+fen);engine.postMessage("go depth "+$("depth").value);
-}
 $("recognizeBoard").onclick=async()=>{
  const file=$("imageInput").files[0];
  if(file){await recognizeSource(file,false);return}
@@ -167,7 +150,7 @@ $("recognizeBoard").onclick=async()=>{
  }else{$("recognitionNote").textContent="Hãy tải ảnh bàn cờ hoặc bắt đầu chia sẻ màn hình trước."}
 };
 
-function startEngine(){if(engine&&engineReady)return Promise.resolve();if(engine&& !engineReady){engine.terminate();engine=null}return new Promise((resolve,reject)=>{try{const code='importScripts("https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js");';const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));engine=new Worker(url);let timer=setTimeout(()=>reject(Error("Engine khởi động quá lâu. Hãy thử tải lại trang.")),20000);engine.onmessage=e=>{const line=String(e.data);if(line==="uciok"){engine.postMessage("isready")}if(line==="readyok"){clearTimeout(timer);engineReady=true;resolve()}if(line.startsWith("info depth")){const m=line.match(/depth (\d+).*?score (cp|mate) (-?\d+).*? pv ([a-h][1-8][a-h][1-8][qrbn]?)/);if(m){const ev=m[2]==="mate"?"chiếu hết trong "+m[3]+" nước":"đánh giá "+(Number(m[3])/100).toFixed(2);if(dualAnalysis&&dualAnalysis.active)dualAnalysis.activeEval="Độ sâu "+m[1]+" · "+ev;else{lastEvaluationText=ev;$("analysis").innerHTML='<div class="eval">Độ sâu '+m[1]+' · '+ev+'</div><div class="best">'+m[4]+'</div>'}}}if(line.startsWith("bestmove")){const m=line.match(/bestmove (\S+)/);analysisBusy=false;if(dualAnalysis&&dualAnalysis.active){const active=dualAnalysis.active;dualAnalysis.results[active.side]={move:m&&m[1]!=="(none)"?m[1]:"Không có",evaluation:dualAnalysis.activeEval};dualAnalysis.active=null;runNextDualAnalysis();return;}if(m&&m[1]!=="(none)"&&!pendingAnalysisFen){lastResult=m[1];lastSpeechText=buildSpokenResult(m[1],lastEvaluationText);$("analysis").insertAdjacentHTML("beforeend","<p class='eval'>Nước đi tốt nhất: <b>"+m[1]+"</b></p>");$("analyze").disabled=false;$("engineState").textContent="Phân tích xong";notifyBestMove(m[1]);if(screenStream&&$("autoScan").checked&&$("autoRead").checked)speakText(lastSpeechText);}if(pendingAnalysisFen)runPendingAnalysis();}};engine.onerror=()=>{clearTimeout(timer);engineReady=false;engine=null;reject(Error("Không tải được engine từ CDN."))};engine.postMessage("uci")}catch(e){reject(e)}})}
+function startEngine(){if(engine&&engineReady)return Promise.resolve();if(engine&& !engineReady){engine.terminate();engine=null}return new Promise((resolve,reject)=>{try{const code='importScripts("https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js");';const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));engine=new Worker(url);let timer=setTimeout(()=>reject(Error("Engine khởi động quá lâu. Hãy thử tải lại trang.")),20000);engine.onmessage=e=>{const line=String(e.data);if(line==="uciok"){engine.postMessage("isready")}if(line==="readyok"){clearTimeout(timer);engineReady=true;resolve()}if(line.startsWith("info depth")){const m=line.match(/depth (\d+).*?score (cp|mate) (-?\d+).*? pv ([a-h][1-8][a-h][1-8][qrbn]?)/);if(m){const ev=m[2]==="mate"?"chiếu hết trong "+m[3]+" nước":"đánh giá "+(Number(m[3])/100).toFixed(2);if(dualAnalysis&&dualAnalysis.active)dualAnalysis.activeEval="Độ sâu "+m[1]+" · "+ev;else{lastEvaluationText=ev;$("analysis").innerHTML='<div class="eval">Độ sâu '+m[1]+' · '+ev+'</div><div class="best">'+m[4]+'</div>'}}}if(line.startsWith("bestmove")){const m=line.match(/bestmove (\S+)/);analysisBusy=false;if(dualAnalysis&&dualAnalysis.active){const active=dualAnalysis.active;dualAnalysis.results[active.side]={move:m&&m[1]!=="(none)"?m[1]:"Không có",evaluation:dualAnalysis.activeEval};dualAnalysis.active=null;runNextDualAnalysis();}}};engine.onerror=()=>{clearTimeout(timer);engineReady=false;engine=null;reject(Error("Không tải được engine từ CDN."))};engine.postMessage("uci")}catch(e){reject(e)}})}
 async function runTrainingSimulation(){
  const button=$("runSimulation"),report=$("simulationReport");
  button.disabled=true;$("simulationState").textContent="Đang kiểm định…";
