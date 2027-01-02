@@ -71,3 +71,33 @@ footer{padding:18px 0}
  .voice-actions button{padding:9px 11px}
  .assistant-launch{font-size:11px;padding:8px 10px}
 }
+
+
+/* Large gold assistant activation button directly below screen sharing */
+.assistant-launch{
+ display:block;
+ position:static;
+ width:100%;
+ max-width:none;
+ min-height:62px;
+ margin:12px 0 2px;
+ padding:15px 18px;
+ border:1px solid #f0c979;
+ border-radius:13px;
+ background:var(--gold);
+ color:#17212a;
+ font-size:18px;
+ font-weight:900;
+ letter-spacing:.02em;
+ text-align:center;
+ box-shadow:0 6px 20px #0003;
+}
+.assistant-launch.active{
+ background:#8dd6ae;
+ border-color:#8dd6ae;
+ color:#102019;
+}
+.assistant-launch:focus-visible{outline:3px solid white;outline-offset:3px}
+@media(max-width:600px){
+ .assistant-launch{min-height:58px;margin-top:10px;font-size:17px;padding:14px 12px}
+}
