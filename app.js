@@ -227,7 +227,7 @@ function startEngine(){
  });
  return enginePromise;
 }
-function testEngineSearch(){
+function testEngineSearch(fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"){
  if(!engine||!engineReady)return Promise.reject(Error("Stockfish chưa sẵn sàng."));
  if(analysisBusy||dualAnalysis)return Promise.reject(Error("Hãy đợi lượt phân tích hiện tại kết thúc rồi chạy kiểm định."));
  return new Promise((resolve,reject)=>{
@@ -242,7 +242,7 @@ function testEngineSearch(){
    if(move)resolve(move);else reject(Error("Stockfish không trả về nước đi hợp lệ cho thế khai cuộc."));
   };
   analysisBusy=true;
-  try{engine.postMessage("ucinewgame");engine.postMessage("position startpos");engine.postMessage("go depth 1")}
+  try{engine.postMessage("ucinewgame");engine.postMessage("position fen "+fen);engine.postMessage("go depth 1")}
   catch(e){clearTimeout(timer);settled=true;engineTestResolve=null;analysisBusy=false;reject(e)}
  });
 }
@@ -285,8 +285,12 @@ async function runTrainingSimulation(){
   }
   await startEngine();
   checks.push("Stockfish đã hoàn tất bắt tay UCI");
-  const testMove=await testEngineSearch();
-  checks.push("Stockfish tìm được nước đi thử: "+testMove);
+  const whiteTestFen=fixtures[0][1];
+  const blackTestFen=whiteTestFen.replace(" w "," b ");
+  const whiteTestMove=await testEngineSearch(whiteTestFen);
+  checks.push("Stockfish phân tích được lượt Trắng: "+whiteTestMove);
+  const blackTestMove=await testEngineSearch(blackTestFen);
+  checks.push("Stockfish phân tích được lượt Đen: "+blackTestMove);
   report.innerHTML="<strong>Kiểm định hoàn tất</strong><ul>"+checks.map(x=>"<li>✓ "+x+"</li>").join("")+"</ul><p class='hint'>Đây là kiểm định mô phỏng cấu trúc, luật cờ và khả năng khởi động mô hình/engine. Độ chính xác nhận diện ảnh thực tế vẫn cần được đo bằng bộ ảnh bàn cờ gán nhãn và thiết bị/trình duyệt thực tế.</p>";
   $("simulationState").textContent="Đạt "+checks.length+" phép kiểm tra";
  }catch(e){
