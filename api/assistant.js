@@ -1,0 +1,32 @@
+export default async function handler(req, res) {
+  if (req.method !== "POST") { res.setHeader("Allow", "POST"); return res.status(405).json({ error: "Method not allowed" }); }
+  if (!process.env.OPENAI_API_KEY) return res.status(503).json({ error: "OPENAI_API_KEY chưa được cấu hình trên Vercel." });
+  try {
+    const body = req.body || {};
+    const messages = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
+    const context = body.context && typeof body.context === "object" ? body.context : {};
+    if (!messages.length || typeof messages[messages.length - 1].content !== "string") return res.status(400).json({ error: "Thiếu nội dung câu hỏi." });
+    const safeMessages = messages.map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 3000) }));
+    const instructions = [
+      "Bạn là trợ lý cờ vua nói tiếng Việt, thân thiện, ngắn gọn và chính xác.",
+      "Dùng FEN, vị trí quân, và gợi ý Stockfish trong ngữ cảnh để trả lời; phân biệt nước engine đề xuất với suy luận giải thích.",
+      "Không bịa quân cờ, nước đi, lịch sử ván, lượt đi, quyền nhập thành hoặc biến phân tích chưa được cung cấp.",
+      "Nếu ảnh tĩnh không xác định được lượt đi, hỏi người dùng họ đang cầm Trắng hay Đen.",
+      "Nếu hỏi vì sao, giải thích chiến thuật dễ hiểu; nếu thiếu PV/biến sâu, nói rõ giới hạn.",
+      "Nếu hỏi nước đáp lại, nêu rõ đó là phân tích giả định trừ khi có biến engine xác thực.",
+      "Trả lời tự nhiên như đang trò chuyện trực tiếp, 2-5 câu, dễ đọc thành tiếng."
+    ].join("\n");
+    const input = [{ role: "user", content: "NGỮ CẢNH BÀN CỜ HIỆN TẠI (JSON):\n" + JSON.stringify(context) }, ...safeMessages];
+    const upstream = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: process.env.CHESS_AI_MODEL || "gpt-6-luna", instructions, input, max_output_tokens: 450 })
+    });
+    const data = await upstream.json();
+    if (!upstream.ok) return res.status(502).json({ error: data.error?.message || "Mô hình AI không phản hồi." });
+    let answer = data.output_text || "";
+    if (!answer && Array.isArray(data.output)) answer = data.output.flatMap(item => item.content || []).filter(part => part.type === "output_text").map(part => part.text || "").join("\n");
+    if (!answer.trim()) return res.status(502).json({ error: "Mô hình trả về nội dung rỗng." });
+    return res.status(200).json({ answer: answer.trim() });
+  } catch (error) { return res.status(500).json({ error: "Lỗi máy chủ trợ lý AI: " + (error.message || "unknown") }); }
+}
