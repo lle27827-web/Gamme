@@ -202,7 +202,8 @@ function startEngine(){
      if(m&&dualAnalysis&&dualAnalysis.active){
       const score=Number(m[3]);
       const signed=dualAnalysis.active.side==="b"?-score:score;
-      const ev=m[2]==="mate"?"chiếu hết trong "+m[3]+" nước":"đánh giá "+(signed/100).toFixed(2)+" theo góc nhìn Trắng";
+      const mateText=signed>0?"chiếu hết cho Trắng trong "+Math.abs(score)+" nước":signed<0?"chiếu hết cho Đen trong "+Math.abs(score)+" nước":"thế chiếu hết chưa xác định";
+      const ev=m[2]==="mate"?mateText:"đánh giá "+(signed/100).toFixed(2)+" theo góc nhìn Trắng";
       dualAnalysis.activeEval="Độ sâu "+m[1]+" · "+ev;
      }
     }
@@ -235,6 +236,7 @@ function testEngineSearch(fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQk
   const timer=setTimeout(()=>{
    if(settled)return;settled=true;engineTestResolve=null;analysisBusy=false;
    try{engine.postMessage("stop")}catch(e){}
+   if(dualAnalysis)runNextDualAnalysis();
    reject(Error("Stockfish đã sẵn sàng nhưng không trả về nước đi thử trong 15 giây."));
   },15000);
   engineTestResolve=move=>{
