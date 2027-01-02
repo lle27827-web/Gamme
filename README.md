@@ -46,10 +46,11 @@ Mở bằng HTTPS hoặc triển khai repository như static site trên Vercel. 
 
 ## Trò chuyện bằng giọng nói (bản hội thoại đầu tiên)
 
-- Có nút bật/tắt micro để nhận câu hỏi tiếng Việt qua Web Speech Recognition khi trình duyệt hỗ trợ; nếu không, người dùng có thể nhập câu hỏi.
-- Câu hỏi và câu trả lời được giữ trong một lịch sử hội thoại ngắn ở giao diện.
+- Có chế độ hội thoại liên tục: khi bật trợ lý, micro nhận câu nói tiếng Việt qua Web Speech Recognition; sau mỗi câu, AI trả lời thành tiếng rồi tự tiếp tục lắng nghe khi trình duyệt cho phép. Người dùng cũng có thể nhập câu hỏi.
+- Câu hỏi và câu trả lời được giữ trong lịch sử hội thoại ngắn và gửi kèm ngữ cảnh gần nhất để mô hình hiểu các câu hỏi tiếp nối như “vì sao?”, “nói rõ hơn” hoặc “còn phương án khác?”.
+- Nếu chưa có bàn cờ hoặc kết quả phân tích, mô hình vẫn có thể trò chuyện và trả lời câu hỏi thông thường; không bắt buộc phải có dữ liệu Stockfish.
 - Trợ lý trả lời dựa trên kết quả Stockfish gần nhất, hỗ trợ hỏi nước đi cho Trắng/Đen, hỏi lý do và yêu cầu phương án khác; nó nêu rõ khi dữ liệu hiện tại chưa đủ để giải thích biến sâu.
-- Câu trả lời được đọc bằng giọng TTS trên thiết bị.
+- Câu trả lời được đọc bằng giọng TTS trên thiết bị. Trong lúc AI nói, nhận dạng giọng nói tạm dừng để tránh micro nghe lại chính giọng AI; sau khi nói xong, trợ lý tự bật nghe lại.
 - Đây là lớp hội thoại theo ngữ cảnh cục bộ, chưa phải mô hình ngôn ngữ được fine-tune/huấn luyện riêng. Nhận dạng giọng nói phụ thuộc API và quyền micro của trình duyệt; iOS có thể hạn chế hoạt động khi ứng dụng xuống nền. Không thể đảm bảo nghe liên tục khi rời Safari hoặc khóa thiết bị.
 
 
