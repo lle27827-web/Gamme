@@ -109,8 +109,12 @@ function describePlacement(placement){
  return entries.length?entries.join(" · "):"Không nhận diện được quân cờ";
 }
 function fenForPlacement(placement,side){
- const fields=recognizerModule.placementToFen(placement,side).split(/\\s+/);
- fields[1]=side;fields[2]="-";fields[3]="-";fields[4]="0";fields[5]="1";return fields.join(" ");
+ // FENShot already infers castling rights from the visible king/rook home squares.
+ // Keep its valid FEN intact; never split on an escaped literal "\\s".
+ const fen=recognizerModule.placementToFen(placement,side);
+ const fields=fen.trim().split(/\s+/);
+ if(fields.length!==6||fields[1]!==side)throw Error("Mô hình trả về FEN không hợp lệ: "+fen);
+ return fen;
 }
 async function analyzeBothSides(placement,auto=false){
  try{await startEngine();dualAnalysis={queue:[{side:"w",fen:fenForPlacement(placement,"w")},{side:"b",fen:fenForPlacement(placement,"b")}],results:{},active:null,auto};$("engineState").textContent="Đang phân tích hai bên";$("analysis").innerHTML="<div class='muted'>Stockfish đang tính phương án cho Trắng và Đen…</div>";runNextDualAnalysis()}
