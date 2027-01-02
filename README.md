@@ -37,7 +37,7 @@ Các kiểm tra mô phỏng này xác thực đường ống xử lý và luật
 - FENShot + ONNX Runtime Web: nhận diện bàn cờ và quân cờ.
 - chess.js: kiểm tra FEN và luật đi quân.
 - Stockfish Web Worker: tìm nước đi.
-- SpeechSynthesis + Notifications: đọc và thông báo kết quả.
+- SpeechSynthesis + Notifications: đọc và thông báo kết quả. Trợ lý giọng nói chuyển nước đi UCI thành lời tiếng Việt (tên quân, ô đi, ô đến), đọc phương án riêng cho Trắng/Đen, cho phép chọn giọng tiếng Việt có sẵn trên thiết bị và điều chỉnh tốc độ. Đây là tổng hợp tiếng nói (TTS) của trình duyệt/thiết bị, không phải mô hình giọng nói riêng đã được huấn luyện từ đầu; chất lượng và danh sách giọng phụ thuộc iOS/trình duyệt.
 - Service Worker: cache giao diện PWA.
 
 ## Chạy và triển khai
