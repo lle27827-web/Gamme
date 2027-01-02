@@ -168,6 +168,54 @@ $("recognizeBoard").onclick=async()=>{
 };
 
 function startEngine(){if(engine&&engineReady)return Promise.resolve();if(engine&& !engineReady){engine.terminate();engine=null}return new Promise((resolve,reject)=>{try{const code='importScripts("https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js");';const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));engine=new Worker(url);let timer=setTimeout(()=>reject(Error("Engine khởi động quá lâu. Hãy thử tải lại trang.")),20000);engine.onmessage=e=>{const line=String(e.data);if(line==="uciok"){engine.postMessage("isready")}if(line==="readyok"){clearTimeout(timer);engineReady=true;resolve()}if(line.startsWith("info depth")){const m=line.match(/depth (\d+).*?score (cp|mate) (-?\d+).*? pv ([a-h][1-8][a-h][1-8][qrbn]?)/);if(m){const ev=m[2]==="mate"?"chiếu hết trong "+m[3]+" nước":"đánh giá "+(Number(m[3])/100).toFixed(2);if(dualAnalysis&&dualAnalysis.active)dualAnalysis.activeEval="Độ sâu "+m[1]+" · "+ev;else{lastEvaluationText=ev;$("analysis").innerHTML='<div class="eval">Độ sâu '+m[1]+' · '+ev+'</div><div class="best">'+m[4]+'</div>'}}}if(line.startsWith("bestmove")){const m=line.match(/bestmove (\S+)/);analysisBusy=false;if(dualAnalysis&&dualAnalysis.active){const active=dualAnalysis.active;dualAnalysis.results[active.side]={move:m&&m[1]!=="(none)"?m[1]:"Không có",evaluation:dualAnalysis.activeEval};dualAnalysis.active=null;runNextDualAnalysis();return;}if(m&&m[1]!=="(none)"&&!pendingAnalysisFen){lastResult=m[1];lastSpeechText=buildSpokenResult(m[1],lastEvaluationText);$("analysis").insertAdjacentHTML("beforeend","<p class='eval'>Nước đi tốt nhất: <b>"+m[1]+"</b></p>");$("analyze").disabled=false;$("engineState").textContent="Phân tích xong";notifyBestMove(m[1]);if(screenStream&&$("autoScan").checked&&$("autoRead").checked)speakText(lastSpeechText);}if(pendingAnalysisFen)runPendingAnalysis();}};engine.onerror=()=>{clearTimeout(timer);engineReady=false;engine=null;reject(Error("Không tải được engine từ CDN."))};engine.postMessage("uci")}catch(e){reject(e)}})}
+async function runTrainingSimulation(){
+ const button=$("runSimulation"),report=$("simulationReport");
+ button.disabled=true;$("simulationState").textContent="Đang kiểm định…";
+ report.textContent="Đang tạo bộ thế cờ mẫu và kiểm tra 64 ô, 12 loại quân…";
+ const fixtures=[
+  ["Vị trí khai cuộc","rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"],
+  ["Khai cuộc Ý","r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"],
+  ["Phòng thủ Sicilian","rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq c6 0 2"],
+  ["Tàn cuộc tốt","8/8/4k3/8/4K3/8/4P3/8 w - - 0 1"],
+  ["Thế phong cấp","4k3/P7/8/8/8/8/8/4K3 w - - 0 1"],
+  ["Quyền nhập thành","r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"]
+ ];
+ const checks=[],symbols=new Set(),coords=new Set();
+ try{
+  for(let i=0;i<64;i++)coords.add(files[i%8]+(8-Math.floor(i/8)));
+  if(coords.size!==64)throw Error("Bộ tọa độ không đủ 64 ô.");
+  for(const [name,fen] of fixtures){
+   const parsed=parseFen(fen);
+   if(parsed.board.length!==64)throw Error(name+": không đủ 64 ô.");
+   parsed.board.forEach(p=>{if(p)symbols.add(p)});
+   checks.push(name+": FEN hợp lệ, đủ 64 ô");
+  }
+  const expected="KQRBNPkqrbnp";
+  if([...expected].some(p=>!symbols.has(p)))throw Error("Bộ mẫu chưa bao phủ đủ 12 loại quân.");
+  checks.push("12/12 loại quân Trắng/Đen đã được bao phủ");
+  checks.push("64/64 tọa độ a8–h1 duy nhất");
+  $("simulationState").textContent="Đang tải mô hình nhận diện…";
+  const rec=await loadRecognizer();
+  if(typeof rec.warmUp==="function")await Promise.resolve(rec.warmUp());
+  checks.push("Mô hình FENShot/ONNX đã khởi tạo");
+  $("simulationState").textContent="Đang kiểm tra luật và engine…";
+  const {Chess}=await loadChessRules();
+  for(const [name,fen] of fixtures){
+   const game=new Chess(fen);
+   if(game.moves().length===0)throw Error(name+": không sinh được nước đi hợp lệ.");
+   checks.push(name+": "+game.moves().length+" nước đi hợp lệ");
+  }
+  await startEngine();
+  checks.push("Stockfish đã trả lời UCI readyok");
+  report.innerHTML="<strong>Kiểm định hoàn tất</strong><ul>"+checks.map(x=>"<li>✓ "+x+"</li>").join("")+"</ul><p class='hint'>Đây là kiểm định mô phỏng cấu trúc, luật cờ và khả năng khởi động mô hình/engine. Độ chính xác nhận diện ảnh thực tế vẫn cần được đo bằng bộ ảnh bàn cờ gán nhãn và thiết bị/trình duyệt thực tế.</p>";
+  $("simulationState").textContent="Đạt "+checks.length+" phép kiểm tra";
+ }catch(e){
+  report.innerHTML="<strong>Kiểm định chưa đạt</strong><p>"+String(e.message||e)+"</p><ul>"+checks.map(x=>"<li>✓ "+x+"</li>").join("")+"</ul>";
+  $("simulationState").textContent="Có lỗi cần sửa";
+ }finally{button.disabled=false}
+}
+$("runSimulation").onclick=runTrainingSimulation;
+
 $("analyze").onclick=()=>{if(calibrationPlacement)analyzeBothSides(calibrationPlacement,false);else $("analysis").textContent="Hãy tải ảnh bàn cờ để AI nhận diện trước."};
 function squareName(square){
  if(!/^[a-h][1-8]$/.test(square))return square;
