@@ -415,12 +415,17 @@ function addConversationMessage(role,message){
 function currentAnalysisAnswer(question){
  const q=question.toLowerCase(),results=dualAnalysis?dualAnalysis.results:latestAnalysisResults;
  const w=results.w,b=results.b,hasW=!!w&&w.move&&w.move!=="Không có",hasB=!!b&&b.move&&b.move!=="Không có";
- const fmt=(r,side)=>r?spokenMove(r.fen,r.move,side)+". "+(r.evaluation||"Chưa có đánh giá."):"Chưa có nước đi hợp lệ cho bên này.";
- if(!hasW&&!hasB)return "Tôi đã nghe bạn nói: "+question+". Hiện tôi chưa nhận diện được thế cờ hoặc chưa có kết quả Stockfish, nhưng tôi vẫn đang ở đây và có thể trò chuyện với bạn. Bạn có thể mô tả điều muốn hỏi, hoặc chia sẻ màn hình để tôi phân tích bàn cờ.";
- const wantsWhite=/trắng|white/.test(q),wantsBlack=/đen|black/.test(q),selected=wantsWhite?(hasW?w:null):wantsBlack?(hasB?b:null):null;
- if(selected)return fmt(selected,wantsWhite?"w":"b");
- if(/vì sao|tại sao|giải thích|why/.test(q)){const target=lastSpokenSide==="w"?w:lastSpokenSide==="b"?b:(hasW?w:b),side=target===w?"w":"b";return target?"Phương án tốt nhất hiện tại là "+fmt(target,side)+" Stockfish chọn nước này theo đánh giá tổng thể. Tôi chưa có biến phân tích nhiều nước nên không muốn bịa lý do cụ thể.":"Tôi chưa có kết quả để giải thích, nhưng vẫn có thể trò chuyện với bạn."}
- return "Tôi đã nghe bạn hỏi: "+question+". Với dữ liệu hiện có, phương án Trắng là "+fmt(w,"w")+" Phương án Đen là "+fmt(b,"b")+" Bạn muốn tôi giải thích thêm phần nào?";
+ const fmt=(r,side)=>r?spokenMove(r.fen,r.move,side):"Chưa có nước đi hợp lệ.";
+ if(!hasW&&!hasB)return "Tôi chưa có thế cờ đủ rõ để phân tích. Hãy chia sẻ màn hình hoặc gửi ảnh bàn cờ.";
+ const wantsWhite=/trắng|white/.test(q),wantsBlack=/đen|black/.test(q);
+ if(wantsWhite)return hasW?fmt(w,"w"):"Chưa có nước đi hợp lệ cho Trắng.";
+ if(wantsBlack)return hasB?fmt(b,"b"):"Chưa có nước đi hợp lệ cho Đen.";
+ if(/vì sao|tại sao|giải thích|why/.test(q)){
+  const target=lastSpokenSide==="w"?w:lastSpokenSide==="b"?b:(hasW?w:b);
+  return target?"Stockfish đánh giá đây là phương án tốt nhất theo thế cờ hiện tại. Muốn biết lý do chiến thuật, hãy yêu cầu tôi phân tích sâu hơn.":"Chưa có kết quả để giải thích.";
+ }
+ if(/cả hai|hai bên|trắng và đen|đen và trắng/.test(q))return "Trắng: "+fmt(w,"w")+" Đen: "+fmt(b,"b");
+ return hasW?"Nước tốt nhất cho Trắng: "+fmt(w,"w")+".":"Nước tốt nhất cho Đen: "+fmt(b,"b")+".";
 }
 async function processVoiceQuestion(raw){
  const question=String(raw||"").trim();if(!question)return;
