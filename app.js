@@ -334,10 +334,10 @@ function refreshVoiceList(){
  $("voiceStatus").textContent=vi.length?"Tìm thấy "+vi.length+" giọng tiếng Việt trên thiết bị.":"Thiết bị chưa cung cấp giọng tiếng Việt; có thể cài thêm giọng trong cài đặt hệ thống.";
 }
 function restartVoiceRecognition(delay=450){
- if(!voiceListening||!voiceRecognition||speechSynthesis?.speaking)return;
+ if(!voiceListening||!voiceRecognition||window.speechSynthesis?.speaking)return;
  clearTimeout(voiceRestartTimer);
  voiceRestartTimer=setTimeout(()=>{
-  if(!voiceListening||speechSynthesis?.speaking)return;
+  if(!voiceListening||window.speechSynthesis?.speaking)return;
   try{voiceRecognition.start();$("talkMic").textContent="■ Đang lắng nghe";$("voiceStatus").textContent="Trợ lý đang lắng nghe. Bạn có thể nói tiếp bất cứ lúc nào."}
   catch(e){/* The browser may still be closing the previous recognition session. onend will retry. */}
  },delay);
@@ -423,7 +423,7 @@ function setupVoiceConversation(){
    $("voiceStatus").textContent="Micro gặp thông báo: "+e.error+". Nếu trình duyệt cho phép, trợ lý sẽ tiếp tục nghe; bạn cũng có thể nhập câu hỏi.";
    if(e.error==="not-allowed"||e.error==="service-not-allowed"){voiceListening=false;mic.textContent="🎙 Bật micro"}
   };
-  voiceRecognition.onend=()=>{if(voiceListening&&!speechSynthesis?.speaking)restartVoiceRecognition(650);else if(!voiceListening)mic.textContent="🎙 Bật micro"};
+  voiceRecognition.onend=()=>{if(voiceListening&&!window.speechSynthesis?.speaking)restartVoiceRecognition(650);else if(!voiceListening)mic.textContent="🎙 Bật micro"};
   mic.onclick=()=>{
    if(voiceListening){voiceListening=false;clearTimeout(voiceRestartTimer);try{voiceRecognition.stop()}catch(e){}mic.textContent="🎙 Bật micro";$("voiceStatus").textContent="Đã tắt micro.";return}
    voiceListening=true;restartVoiceRecognition(100);mic.textContent="■ Đang bật micro";$("voiceStatus").textContent="Đang xin quyền nghe tiếng Việt…";
