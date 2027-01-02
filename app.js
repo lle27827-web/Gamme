@@ -63,7 +63,7 @@ $("shareScreen").onclick=async()=>{if(!navigator.mediaDevices||!navigator.mediaD
 $("captureFrame").onclick=async()=>{if(!await processScreenFrame(false))$("scanStatus").textContent="Chưa nhận được hình ảnh màn hình hoặc bộ nhận diện đang xử lý khung hình trước.";};
 $("stopShare").onclick=stopScreenShare;
 $("autoScan").onchange=startAutoScan;
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){$("scanStatus").textContent="iOS có thể tạm ngưng chia sẻ và quét khi Safari ở nền hoặc màn hình khóa. Khung hình cũ sẽ không được lưu.";try{window.speechSynthesis?.pause()}catch(e){}}else{try{window.speechSynthesis?.resume()}catch(e){}if(screenStream){$("scanStatus").textContent="Đã quay lại Safari · tiếp tục quét khung hình mới nhất.";processScreenFrame(true);startAutoScan()}}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){$("scanStatus").textContent="iOS có thể tạm ngưng chia sẻ và quét khi Safari ở nền hoặc màn hình khóa. Khung hình cũ sẽ không được lưu.";}else{try{window.speechSynthesis?.resume()}catch(e){}if(screenStream){$("scanStatus").textContent="Đã quay lại Safari · tiếp tục quét khung hình mới nhất.";processScreenFrame(true);startAutoScan()}}});
 
 async function loadRecognizer(){
  if(recognizer)return recognizer;
