@@ -51,3 +51,22 @@ Mở bằng HTTPS hoặc triển khai repository như static site trên Vercel. 
 - Trợ lý trả lời dựa trên kết quả Stockfish gần nhất, hỗ trợ hỏi nước đi cho Trắng/Đen, hỏi lý do và yêu cầu phương án khác; nó nêu rõ khi dữ liệu hiện tại chưa đủ để giải thích biến sâu.
 - Câu trả lời được đọc bằng giọng TTS trên thiết bị.
 - Đây là lớp hội thoại theo ngữ cảnh cục bộ, chưa phải mô hình ngôn ngữ được fine-tune/huấn luyện riêng. Nhận dạng giọng nói phụ thuộc API và quyền micro của trình duyệt; iOS có thể hạn chế hoạt động khi ứng dụng xuống nền. Không thể đảm bảo nghe liên tục khi rời Safari hoặc khóa thiết bị.
+
+
+## Trợ lý hội thoại AI (Responses API)
+
+Ứng dụng có nút nổi **Kích hoạt trợ lý AI**. Khi bật, giao diện mở tới khu vực hội thoại, cố gắng bật nhận dạng giọng nói tiếng Việt và tiếp tục quét màn hình nếu người dùng đã cấp quyền chia sẻ. Người dùng vẫn phải chủ động bấm **Chia sẻ màn hình** để cấp quyền cho trình duyệt.
+
+Phần hội thoại gọi API serverless `/api/assistant` trên Vercel. API gửi câu hỏi, tối đa 12 lượt hội thoại gần nhất, FEN/vị trí quân và kết quả Stockfish tới OpenAI Responses API. Khóa API chỉ được đọc ở máy chủ, không đưa vào JavaScript trình duyệt.
+
+### Cấu hình bắt buộc trên Vercel
+
+Thêm Environment Variables cho đúng project và môi trường Production/Preview:
+- `OPENAI_API_KEY`: API key của dự án OpenAI Platform (không phải mật khẩu ChatGPT).
+- `CHESS_AI_MODEL` (không bắt buộc): mặc định `gpt-6-luna`.
+
+Sau khi thêm biến môi trường, triển khai lại deployment. Nếu thiếu khóa, API trả về 503 và ứng dụng thông báo đang dùng câu trả lời dự phòng dựa trên Stockfish.
+
+Đây là tích hợp một mô hình ngôn ngữ có sẵn qua API, được định hướng bằng system instructions và ngữ cảnh cờ vua; **không phải fine-tuning/training trọng số mô hình riêng**. Muốn fine-tune thực sự cần bộ dữ liệu hội thoại/đánh giá được tuyển chọn và quy trình huấn luyện riêng. API chưa được kiểm thử đầu-cuối trong deployment thật cho đến khi cấu hình khóa và triển khai thành công.
+
+Giới hạn: nhận dạng giọng nói và TTS phụ thuộc hỗ trợ của trình duyệt/thiết bị. iOS có thể tạm dừng micro, JavaScript và quét màn hình khi Safari xuống nền hoặc thiết bị khóa.
