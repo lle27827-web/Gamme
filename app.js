@@ -333,71 +333,67 @@ function refreshVoiceList(){
  select.value=selectedVoiceURI;
  $("voiceStatus").textContent=vi.length?"Tìm thấy "+vi.length+" giọng tiếng Việt trên thiết bị.":"Thiết bị chưa cung cấp giọng tiếng Việt; có thể cài thêm giọng trong cài đặt hệ thống.";
 }
+function restartVoiceRecognition(delay=450){
+ if(!voiceListening||!voiceRecognition||speechSynthesis?.speaking)return;
+ clearTimeout(voiceRestartTimer);
+ voiceRestartTimer=setTimeout(()=>{
+  if(!voiceListening||speechSynthesis?.speaking)return;
+  try{voiceRecognition.start();$("talkMic").textContent="■ Đang lắng nghe";$("voiceStatus").textContent="Trợ lý đang lắng nghe. Bạn có thể nói tiếp bất cứ lúc nào."}
+  catch(e){/* The browser may still be closing the previous recognition session. onend will retry. */}
+ },delay);
+}
 function speakText(text){
  if(!text||!("speechSynthesis" in window)){if($("voiceStatus"))$("voiceStatus").textContent="Trình duyệt không hỗ trợ đọc văn bản.";return false}
  try{
+  if(voiceRecognition&&voiceListening){try{voiceRecognition.stop()}catch(e){}}
   speechSynthesis.cancel();
   const utterance=new SpeechSynthesisUtterance(text);
   utterance.lang="vi-VN";utterance.rate=Number($("voiceRate")?.value||0.9);utterance.pitch=1;
   const voice=speechSynthesis.getVoices().find(v=>v.voiceURI===selectedVoiceURI)||speechSynthesis.getVoices().find(v=>(v.lang||"").toLowerCase().startsWith("vi"));
   if(voice)utterance.voice=voice;
-  utterance.onstart=()=>{$("voiceStatus").textContent="Đang đọc phân tích bằng giọng nói."};
-  utterance.onend=()=>{$("voiceStatus").textContent="Đã đọc xong."};
-  utterance.onerror=e=>{$("voiceStatus").textContent="Không phát được giọng đọc: "+e.error;};
+  utterance.onstart=()=>{$("voiceStatus").textContent="Trợ lý đang trả lời bằng giọng nói…"};
+  utterance.onend=()=>{if(voiceListening){$("voiceStatus").textContent="Đã trả lời xong. Tôi đang tiếp tục lắng nghe.";restartVoiceRecognition(650)}else $("voiceStatus").textContent="Đã đọc xong."};
+  utterance.onerror=e=>{$("voiceStatus").textContent="Không phát được giọng đọc: "+e.error;if(voiceListening)restartVoiceRecognition(700)};
   speechSynthesis.speak(utterance);return true;
- }catch(e){console.warn("Không thể đọc kết quả:",e);return false}
+ }catch(e){console.warn("Không thể đọc kết quả:",e);if(voiceListening)restartVoiceRecognition(700);return false}
 }
 $("voiceChoice").onchange=e=>{selectedVoiceURI=e.target.value};
 $("voiceRate").onchange=()=>{};
 $("enableVoice").onclick=()=>{
  if(!("speechSynthesis" in window)){$("voiceStatus").textContent="Trình duyệt không hỗ trợ giọng nói.";return}
- refreshVoiceList();speakText("Xin chào. Trợ lý cờ vua đã sẵn sàng. Tôi sẽ đọc thế cờ và các nước đi tốt nhất bằng tiếng Việt khi có kết quả phân tích.");
+ refreshVoiceList();
+ speakText("Xin chào. Tôi là trợ lý cờ vua. Bạn cứ nói chuyện tự nhiên, tôi sẽ lắng nghe, trả lời bằng giọng nói và tiếp tục chờ câu hỏi tiếp theo.");
 };
 if("speechSynthesis" in window){refreshVoiceList();speechSynthesis.onvoiceschanged=refreshVoiceList;}
-$("speak").onclick=()=>{
- if(!lastResult){alert("Chưa có kết quả phân tích.");return}
- speakText(lastSpeechText||"Chưa có nội dung phân tích để đọc.");
-};
+$("speak").onclick=()=>{if(!lastResult){speakText("Hiện chưa có kết quả phân tích. Bạn có thể chia sẻ màn hình hoặc hỏi tôi một câu bất kỳ.");return}speakText(lastSpeechText||"Chưa có nội dung phân tích để đọc.")};
 
-let voiceRecognition=null,voiceListening=false,conversationHistory=[],lastSpokenSide="both",latestAnalysisResults={},latestPositionFen="",assistantActive=false;
+let voiceRecognition=null,voiceListening=false,conversationHistory=[],lastSpokenSide="both",latestAnalysisResults={},latestPositionFen="",assistantActive=false,voiceRestartTimer=null,assistantRequestQueue=Promise.resolve();
 function addConversationMessage(role,message){
  const log=$("conversationLog");if(!log)return;
  const item=document.createElement("div");item.className="chat-message "+role;
  const who=document.createElement("strong");who.textContent=role==="user"?"Bạn":"Trợ lý";item.append(who);
  const body=document.createElement("p");body.textContent=message;item.append(body);log.append(item);log.scrollTop=log.scrollHeight;
- conversationHistory.push({role,message});if(conversationHistory.length>16)conversationHistory.shift();
+ conversationHistory.push({role,message});if(conversationHistory.length>20)conversationHistory.shift();
 }
 function currentAnalysisAnswer(question){
  const q=question.toLowerCase(),results=dualAnalysis?dualAnalysis.results:latestAnalysisResults;
- const w=results.w,b=results.b;
- const hasW=!!w&&w.move&&w.move!=="Không có",hasB=!!b&&b.move&&b.move!=="Không có";
- if(!hasW&&!hasB)return "Tôi chưa có kết quả phân tích mới nhất. Hãy bật chia sẻ màn hình, để tôi nhận diện bàn cờ rõ ràng rồi hỏi lại nhé.";
- const wantsWhite=/trắng|white/.test(q),wantsBlack=/đen|black/.test(q);
- const selected=wantsWhite?(hasW?w:null):wantsBlack?(hasB?b:null):null;
+ const w=results.w,b=results.b,hasW=!!w&&w.move&&w.move!=="Không có",hasB=!!b&&b.move&&b.move!=="Không có";
  const fmt=(r,side)=>r?spokenMove(r.fen,r.move,side)+". "+(r.evaluation||"Chưa có đánh giá."):"Chưa có nước đi hợp lệ cho bên này.";
+ if(!hasW&&!hasB)return "Tôi đã nghe bạn nói: "+question+". Hiện tôi chưa nhận diện được thế cờ hoặc chưa có kết quả Stockfish, nhưng tôi vẫn đang ở đây và có thể trò chuyện với bạn. Bạn có thể mô tả điều muốn hỏi, hoặc chia sẻ màn hình để tôi phân tích bàn cờ.";
+ const wantsWhite=/trắng|white/.test(q),wantsBlack=/đen|black/.test(q),selected=wantsWhite?(hasW?w:null):wantsBlack?(hasB?b:null):null;
  if(selected)return fmt(selected,wantsWhite?"w":"b");
- if(/vì sao|tại sao|giải thích|why/.test(q)){
-  const target=lastSpokenSide==="w"?w:lastSpokenSide==="b"?b:(hasW?w:b),side=target===w?"w":"b";
-  if(!target)return "Tôi chưa có phương án để giải thích.";
-  return "Phương án tốt nhất hiện tại là "+fmt(target,side)+" Stockfish chọn nước này theo đánh giá tổng thể của thế cờ. Tôi chưa có biến chính nhiều nước trong dữ liệu hiện tại, nên không muốn bịa ra một lý do chiến thuật cụ thể.";
- }
- if(/khác|phương án|lựa chọn|alternative|another/.test(q)){
-  return "Hiện phiên bản này lưu nước tốt nhất của mỗi bên, chưa lưu danh sách các nước thay thế đã được Stockfish xếp hạng. Tôi có thể so sánh phương án Trắng và Đen: "+fmt(w,"w")+" "+fmt(b,"b");
- }
- if(/bên nào|đang tới lượt|lượt ai|whose turn/.test(q)){
-  return "Từ một ảnh bàn cờ đơn lẻ, tôi không thể xác định chắc chắn bên tới lượt vì ảnh không chứa lịch sử ván. Tôi đang có hai phân tích giả định: "+fmt(w,"w")+" "+fmt(b,"b")+" Bạn hãy nói rõ bạn đang cầm Trắng hay Đen để tôi tập trung gợi ý.";
- }
- return "Tôi đã nhận câu hỏi: "+question+". Theo thế cờ gần nhất, phương án Trắng là "+fmt(w,"w")+" Phương án Đen là "+fmt(b,"b")+" Bạn có thể hỏi tiếp bên Trắng đi thế nào, bên Đen đi thế nào, hoặc yêu cầu giải thích phương án.";
+ if(/vì sao|tại sao|giải thích|why/.test(q)){const target=lastSpokenSide==="w"?w:lastSpokenSide==="b"?b:(hasW?w:b),side=target===w?"w":"b";return target?"Phương án tốt nhất hiện tại là "+fmt(target,side)+" Stockfish chọn nước này theo đánh giá tổng thể. Tôi chưa có biến phân tích nhiều nước nên không muốn bịa lý do cụ thể.":"Tôi chưa có kết quả để giải thích, nhưng vẫn có thể trò chuyện với bạn."}
+ return "Tôi đã nghe bạn hỏi: "+question+". Với dữ liệu hiện có, phương án Trắng là "+fmt(w,"w")+" Phương án Đen là "+fmt(b,"b")+" Bạn muốn tôi giải thích thêm phần nào?";
 }
-async function handleVoiceQuestion(raw){
+async function processVoiceQuestion(raw){
  const question=String(raw||"").trim();if(!question)return;
  addConversationMessage("user",question);
  const send=$("talkSend");if(send)send.disabled=true;
- $("voiceStatus").textContent="Trợ lý đang đọc thế cờ và suy luận câu trả lời…";
+ $("voiceStatus").textContent="Tôi đã nghe bạn. Đang suy nghĩ câu trả lời…";
  let answer="";
  try{
   const history=conversationHistory.slice(-12).map(x=>({role:x.role==="assistant"?"assistant":"user",content:x.message}));
-  const context={fen:latestPositionFen||null,recognizedPosition:lastRecognizedPlacement||null,pieces:$("positionSummary")?.textContent||"",stockfish:{white:latestAnalysisResults.w?{bestMove:latestAnalysisResults.w.move,evaluation:latestAnalysisResults.w.evaluation}:null,black:latestAnalysisResults.b?{bestMove:latestAnalysisResults.b.move,evaluation:latestAnalysisResults.b.evaluation}:null},screenSharing:!!screenStream,note:"FEN ảnh tĩnh không nhất thiết xác định được lượt đi hoặc quyền nhập thành/lịch sử."};
+  const context={fen:latestPositionFen||null,recognizedPosition:lastRecognizedPlacement||null,pieces:$("positionSummary")?.textContent||"",stockfish:{white:latestAnalysisResults.w?{bestMove:latestAnalysisResults.w.move,evaluation:latestAnalysisResults.w.evaluation}:null,black:latestAnalysisResults.b?{bestMove:latestAnalysisResults.b.move,evaluation:latestAnalysisResults.b.evaluation}:null},screenSharing:!!screenStream,hasRecognizedPosition:!!lastRecognizedPlacement,note:"Nếu chưa có bàn cờ hoặc kết quả Stockfish, hãy trả lời câu hỏi trò chuyện thông thường một cách tự nhiên; đừng bắt người dùng phải cung cấp bàn cờ."};
   const response=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history,context})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw Error(data.error||"Không kết nối được mô hình hội thoại.");
@@ -405,26 +401,39 @@ async function handleVoiceQuestion(raw){
  }catch(error){
   answer=currentAnalysisAnswer(question);
   const message=String(error.message||error);
-  if(message.includes("OPENAI_API_KEY")||message.includes("chưa được cấu hình")){answer+="\n\nLưu ý: mô hình hội thoại thông minh chưa được kết nối khóa API trên máy chủ. Hiện tôi chỉ có thể trả lời dựa trên Stockfish cục bộ.";$("voiceStatus").textContent="Chưa cấu hình OPENAI_API_KEY trên Vercel.";}
-  else{answer+="\n\nKết nối AI hội thoại đang lỗi: "+message;$("voiceStatus").textContent="Đang dùng chế độ trả lời dự phòng.";}
+  if(message.includes("OPENAI_API_KEY")||message.includes("chưa được cấu hình")){$("voiceStatus").textContent="Chưa cấu hình khóa API trên máy chủ. Đang dùng câu trả lời dự phòng.";answer+=" Khả năng trò chuyện tự nhiên bằng mô hình ngôn ngữ sẽ hoạt động sau khi chủ dự án cấu hình API key trên Vercel."}
+  else{$("voiceStatus").textContent="Kết nối mô hình gặp lỗi; đang dùng câu trả lời dự phòng.";answer+=" Hiện kết nối mô hình hội thoại đang gặp sự cố."}
  }
- addConversationMessage("assistant",answer);speakText(answer);if(send)send.disabled=false;
+ addConversationMessage("assistant",answer);
+ speakText(answer);
+ if(send)send.disabled=false;
+}
+function handleVoiceQuestion(raw){
+ const question=String(raw||"").trim();if(!question)return;
+ assistantRequestQueue=assistantRequestQueue.then(()=>processVoiceQuestion(question)).catch(error=>{console.error("Voice conversation error",error);});
+ return assistantRequestQueue;
 }
 function setupVoiceConversation(){
  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  const mic=$("talkMic"),input=$("talkInput"),send=$("talkSend");
  if(SpeechRecognition){
-  voiceRecognition=new SpeechRecognition();voiceRecognition.lang="vi-VN";voiceRecognition.continuous=true;voiceRecognition.interimResults=false;
+  voiceRecognition=new SpeechRecognition();voiceRecognition.lang="vi-VN";voiceRecognition.continuous=true;voiceRecognition.interimResults=false;voiceRecognition.maxAlternatives=1;
   voiceRecognition.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal){const t=e.results[i][0].transcript.trim();if(t)handleVoiceQuestion(t)}}};
-  voiceRecognition.onerror=e=>{$("voiceStatus").textContent="Lỗi nhận giọng nói: "+e.error+". Bạn vẫn có thể nhập câu hỏi.";};
-  voiceRecognition.onend=()=>{if(voiceListening){try{voiceRecognition.start()}catch(e){voiceListening=false;mic.textContent="🎙 Bật micro";}}else mic.textContent="🎙 Bật micro";};
-  mic.onclick=()=>{if(voiceListening){voiceListening=false;voiceRecognition.stop();mic.textContent="🎙 Bật micro";$("voiceStatus").textContent="Đã tắt micro.";return;}try{voiceListening=true;voiceRecognition.start();mic.textContent="■ Tắt micro";$("voiceStatus").textContent="Đang nghe. Hãy hỏi về thế cờ hiện tại."; }catch(e){voiceListening=false;$("voiceStatus").textContent="Không thể bật micro. Hãy thử lại hoặc nhập câu hỏi."; }};
+  voiceRecognition.onerror=e=>{
+   $("voiceStatus").textContent="Micro gặp thông báo: "+e.error+". Nếu trình duyệt cho phép, trợ lý sẽ tiếp tục nghe; bạn cũng có thể nhập câu hỏi.";
+   if(e.error==="not-allowed"||e.error==="service-not-allowed"){voiceListening=false;mic.textContent="🎙 Bật micro"}
+  };
+  voiceRecognition.onend=()=>{if(voiceListening&&!speechSynthesis?.speaking)restartVoiceRecognition(650);else if(!voiceListening)mic.textContent="🎙 Bật micro"};
+  mic.onclick=()=>{
+   if(voiceListening){voiceListening=false;clearTimeout(voiceRestartTimer);try{voiceRecognition.stop()}catch(e){}mic.textContent="🎙 Bật micro";$("voiceStatus").textContent="Đã tắt micro.";return}
+   voiceListening=true;restartVoiceRecognition(100);mic.textContent="■ Đang bật micro";$("voiceStatus").textContent="Đang xin quyền nghe tiếng Việt…";
+  };
  }else{
   mic.disabled=true;mic.textContent="Micro không hỗ trợ";
-  $("voiceStatus").textContent="Trình duyệt này chưa hỗ trợ nhận giọng nói trực tiếp. Bạn vẫn có thể nhập câu hỏi và nghe câu trả lời.";
+  $("voiceStatus").textContent="Trình duyệt này không hỗ trợ nhận giọng nói trực tiếp. Bạn vẫn có thể nhập câu hỏi và nghe câu trả lời.";
  }
- send.onclick=()=>{const q=input.value;input.value="";handleVoiceQuestion(q);};
- input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();send.click();}});
+ send.onclick=()=>{const q=input.value;input.value="";handleVoiceQuestion(q)};
+ input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();send.click()}});
 }
 
 checkScreenCaptureSupport();
