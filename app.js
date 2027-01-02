@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const glyph={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
 const files="abcdefgh";
-let engine=null,engineReady=false,enginePromise=null,lastResult="",recognizer=null,recognizerModule=null,recognitionBusy=false,lastRecognizedPlacement="",screenStream=null,scanTimer=null,lastFrameAt=0,analysisBusy=false,pwaRegistration=null,chessModule=null,lastSpeechText="",lastEvaluationText="",calibrationPlacement=null,dualAnalysis=null;
+let engine=null,engineReady=false,enginePromise=null,engineTestResolve=null,lastResult="",recognizer=null,recognizerModule=null,recognitionBusy=false,lastRecognizedPlacement="",screenStream=null,scanTimer=null,lastFrameAt=0,analysisBusy=false,pwaRegistration=null,chessModule=null,lastSpeechText="",lastEvaluationText="",calibrationPlacement=null,dualAnalysis=null;
 function parseFen(fen){
  const parts=fen.trim().split(/\s+/),placement=parts[0];
  if(!placement)throw Error("FEN không có vị trí quân cờ.");
@@ -209,7 +209,9 @@ function startEngine(){
     if(line.startsWith("bestmove")){
      const m=line.match(/bestmove (\S+)/);
      analysisBusy=false;
-     if(dualAnalysis&&dualAnalysis.active){
+     if(engineTestResolve){
+      const done=engineTestResolve;engineTestResolve=null;done(m&&m[1]&&m[1]!=="(none)"?m[1]:null);
+     }else if(dualAnalysis&&dualAnalysis.active){
       const active=dualAnalysis.active;
       dualAnalysis.results[active.side]={move:m&&m[1]!=="(none)"?m[1]:"Không có",evaluation:dualAnalysis.activeEval};
       dualAnalysis.active=null;
@@ -224,6 +226,25 @@ function startEngine(){
   }catch(e){fail("Không thể khởi động Stockfish: "+(e.message||String(e)))}
  });
  return enginePromise;
+}
+function testEngineSearch(){
+ if(!engine||!engineReady)return Promise.reject(Error("Stockfish chưa sẵn sàng."));
+ if(analysisBusy||dualAnalysis)return Promise.reject(Error("Hãy đợi lượt phân tích hiện tại kết thúc rồi chạy kiểm định."));
+ return new Promise((resolve,reject)=>{
+  let settled=false;
+  const timer=setTimeout(()=>{
+   if(settled)return;settled=true;engineTestResolve=null;analysisBusy=false;
+   try{engine.postMessage("stop")}catch(e){}
+   reject(Error("Stockfish đã sẵn sàng nhưng không trả về nước đi thử trong 15 giây."));
+  },15000);
+  engineTestResolve=move=>{
+   if(settled)return;settled=true;clearTimeout(timer);
+   if(move)resolve(move);else reject(Error("Stockfish không trả về nước đi hợp lệ cho thế khai cuộc."));
+  };
+  analysisBusy=true;
+  try{engine.postMessage("ucinewgame");engine.postMessage("position startpos");engine.postMessage("go depth 1")}
+  catch(e){clearTimeout(timer);settled=true;engineTestResolve=null;analysisBusy=false;reject(e)}
+ });
 }
 async function runTrainingSimulation(){
  const button=$("runSimulation"),report=$("simulationReport");
@@ -263,7 +284,9 @@ async function runTrainingSimulation(){
    checks.push(name+": "+game.moves().length+" nước đi hợp lệ");
   }
   await startEngine();
-  checks.push("Stockfish đã trả lời UCI readyok");
+  checks.push("Stockfish đã hoàn tất bắt tay UCI");
+  const testMove=await testEngineSearch();
+  checks.push("Stockfish tìm được nước đi thử: "+testMove);
   report.innerHTML="<strong>Kiểm định hoàn tất</strong><ul>"+checks.map(x=>"<li>✓ "+x+"</li>").join("")+"</ul><p class='hint'>Đây là kiểm định mô phỏng cấu trúc, luật cờ và khả năng khởi động mô hình/engine. Độ chính xác nhận diện ảnh thực tế vẫn cần được đo bằng bộ ảnh bàn cờ gán nhãn và thiết bị/trình duyệt thực tế.</p>";
   $("simulationState").textContent="Đạt "+checks.length+" phép kiểm tra";
  }catch(e){
