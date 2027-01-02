@@ -131,3 +131,14 @@ footer{padding:18px 0}
 @media(max-width:700px){
  .capture-actions #activateAssistant{min-height:62px;font-size:18px}
 }
+
+
+/* Compact live analysis: show only the two best side recommendations */
+.scan-live{margin:8px 0 0;color:var(--gold);font-weight:700}
+.analysis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-height:0;padding:12px}
+.analysis .side-result{min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:#14212b}
+.analysis .side-result h3{font-size:13px;margin-bottom:6px}
+.analysis .best{font-size:22px;overflow-wrap:anywhere}
+.analysis .eval{font-size:11px;line-height:1.4}
+.position-panel,.simulation-panel{display:none}
+@media(max-width:520px){.analysis{gap:8px;padding:9px}.analysis .side-result{padding:9px}.analysis .best{font-size:19px}}
