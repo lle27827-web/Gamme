@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const glyph={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
 const files="abcdefgh";
-let engine=null,engineReady=false,lastResult="",recognizer=null,recognizerModule=null,recognitionBusy=false,lastRecognizedPlacement="",screenStream=null,scanTimer=null,lastFrameAt=0,analysisBusy=false,pwaRegistration=null,chessModule=null,lastSpeechText="",lastEvaluationText="",calibrationPlacement=null,dualAnalysis=null;
+let engine=null,engineReady=false,enginePromise=null,lastResult="",recognizer=null,recognizerModule=null,recognitionBusy=false,lastRecognizedPlacement="",screenStream=null,scanTimer=null,lastFrameAt=0,analysisBusy=false,pwaRegistration=null,chessModule=null,lastSpeechText="",lastEvaluationText="",calibrationPlacement=null,dualAnalysis=null;
 function parseFen(fen){
  const parts=fen.trim().split(/\s+/),placement=parts[0];
  if(!placement)throw Error("FEN không có vị trí quân cờ.");
@@ -124,14 +124,36 @@ function fenForPlacement(placement,side){
  return fen;
 }
 async function analyzeBothSides(placement,auto=false){
- try{await startEngine();dualAnalysis={queue:[{side:"w",fen:fenForPlacement(placement,"w")},{side:"b",fen:fenForPlacement(placement,"b")}],results:{},active:null,auto};$("engineState").textContent="Đang phân tích hai bên";$("analysis").innerHTML="<div class='muted'>Stockfish đang tính phương án cho Trắng và Đen…</div>";runNextDualAnalysis()}
- catch(e){$("engineState").textContent="Engine chưa sẵn sàng";$("analysis").textContent=e.message}
+ try{
+  const {Chess}=await loadChessRules();
+  const whiteFen=fenForPlacement(placement,"w"),blackFen=fenForPlacement(placement,"b");
+  // Reject impossible or malformed positions before they reach the engine.
+  new Chess(whiteFen);new Chess(blackFen);
+  await startEngine();
+  dualAnalysis={queue:[{side:"w",fen:whiteFen},{side:"b",fen:blackFen}],results:{},active:null,activeEval:"",auto,placement};
+  $("engineState").textContent="Đang phân tích hai bên";
+  $("analysis").innerHTML="<div class='muted'>Stockfish đang tính phương án cho Trắng và Đen…</div>";
+  runNextDualAnalysis();
+ }catch(e){
+  analysisBusy=false;
+  $("engineState").textContent="Không thể phân tích";
+  $("analysis").textContent="Không thể phân tích thế cờ: "+(e.message||String(e));
+ }
 }
 function runNextDualAnalysis(){
  if(!dualAnalysis||analysisBusy||!engine||!engineReady)return;
- const item=dualAnalysis.queue.shift();if(!item){finishDualAnalysis();return}
+ const item=dualAnalysis.queue.shift();
+ if(!item){finishDualAnalysis();return}
  dualAnalysis.active=item;dualAnalysis.activeEval="Chưa có đánh giá";analysisBusy=true;
- engine.postMessage("ucinewgame");engine.postMessage("position fen "+item.fen);engine.postMessage("go depth "+$("depth").value);
+ try{
+  engine.postMessage("ucinewgame");
+  engine.postMessage("position fen "+item.fen);
+  engine.postMessage("go depth "+$("depth").value);
+ }catch(e){
+  analysisBusy=false;dualAnalysis.active=null;
+  $("engineState").textContent="Lỗi gửi lệnh cho Stockfish";
+  $("analysis").textContent=e.message||String(e);
+ }
 }
 function finishDualAnalysis(){
  const d=dualAnalysis;if(!d)return;const w=d.results.w,b=d.results.b;
@@ -150,7 +172,59 @@ $("recognizeBoard").onclick=async()=>{
  }else{$("recognitionNote").textContent="Hãy tải ảnh bàn cờ hoặc bắt đầu chia sẻ màn hình trước."}
 };
 
-function startEngine(){if(engine&&engineReady)return Promise.resolve();if(engine&& !engineReady){engine.terminate();engine=null}return new Promise((resolve,reject)=>{try{const code='importScripts("https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js");';const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));engine=new Worker(url);let timer=setTimeout(()=>reject(Error("Engine khởi động quá lâu. Hãy thử tải lại trang.")),20000);engine.onmessage=e=>{const line=String(e.data);if(line==="uciok"){engine.postMessage("isready")}if(line==="readyok"){clearTimeout(timer);engineReady=true;resolve()}if(line.startsWith("info depth")){const m=line.match(/depth (\d+).*?score (cp|mate) (-?\d+).*? pv ([a-h][1-8][a-h][1-8][qrbn]?)/);if(m){const ev=m[2]==="mate"?"chiếu hết trong "+m[3]+" nước":"đánh giá "+(Number(m[3])/100).toFixed(2);if(dualAnalysis&&dualAnalysis.active)dualAnalysis.activeEval="Độ sâu "+m[1]+" · "+ev;else{lastEvaluationText=ev;$("analysis").innerHTML='<div class="eval">Độ sâu '+m[1]+' · '+ev+'</div><div class="best">'+m[4]+'</div>'}}}if(line.startsWith("bestmove")){const m=line.match(/bestmove (\S+)/);analysisBusy=false;if(dualAnalysis&&dualAnalysis.active){const active=dualAnalysis.active;dualAnalysis.results[active.side]={move:m&&m[1]!=="(none)"?m[1]:"Không có",evaluation:dualAnalysis.activeEval};dualAnalysis.active=null;runNextDualAnalysis();}}};engine.onerror=()=>{clearTimeout(timer);engineReady=false;engine=null;reject(Error("Không tải được engine từ CDN."))};engine.postMessage("uci")}catch(e){reject(e)}})}
+function startEngine(){
+ if(engine&&engineReady)return Promise.resolve();
+ if(enginePromise)return enginePromise;
+ enginePromise=new Promise((resolve,reject)=>{
+  let settled=false;
+  let worker=null,blobUrl=null;
+  const cleanup=()=>{if(blobUrl){URL.revokeObjectURL(blobUrl);blobUrl=null}};
+  const fail=message=>{
+   if(settled)return;settled=true;clearTimeout(timer);cleanup();
+   if(worker){worker.terminate();if(engine===worker)engine=null}
+   engineReady=false;enginePromise=null;
+   reject(Error(message));
+  };
+  const timer=setTimeout(()=>fail("Stockfish không phản hồi sau 25 giây. Hãy tải lại trang hoặc kiểm tra kết nối CDN."),25000);
+  try{
+   const code='importScripts("https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js");';
+   blobUrl=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
+   worker=new Worker(blobUrl);engine=worker;
+   worker.onmessage=e=>{
+    const line=String(e.data||"");
+    if(line==="uciok"){worker.postMessage("isready");return}
+    if(line==="readyok"){
+     if(!settled){settled=true;clearTimeout(timer);cleanup();engineReady=true;enginePromise=null;resolve()}
+     return;
+    }
+    if(line.startsWith("info depth")){
+     const m=line.match(/depth (\d+).*?score (cp|mate) (-?\d+).*? pv ([a-h][1-8][a-h][1-8][qrbn]?)/);
+     if(m&&dualAnalysis&&dualAnalysis.active){
+      const score=Number(m[3]);
+      const signed=dualAnalysis.active.side==="b"?-score:score;
+      const ev=m[2]==="mate"?"chiếu hết trong "+m[3]+" nước":"đánh giá "+(signed/100).toFixed(2)+" theo góc nhìn Trắng";
+      dualAnalysis.activeEval="Độ sâu "+m[1]+" · "+ev;
+     }
+    }
+    if(line.startsWith("bestmove")){
+     const m=line.match(/bestmove (\S+)/);
+     analysisBusy=false;
+     if(dualAnalysis&&dualAnalysis.active){
+      const active=dualAnalysis.active;
+      dualAnalysis.results[active.side]={move:m&&m[1]!=="(none)"?m[1]:"Không có",evaluation:dualAnalysis.activeEval};
+      dualAnalysis.active=null;
+     }
+     // Always resume the current queue. A newer screen position may have
+     // replaced the old analysis while Stockfish was still thinking.
+     if(dualAnalysis)runNextDualAnalysis();
+    }
+   };
+   worker.onerror=()=>fail("Không tải được Stockfish từ CDN hoặc worker bị trình duyệt chặn.");
+   worker.postMessage("uci");
+  }catch(e){fail("Không thể khởi động Stockfish: "+(e.message||String(e)))}
+ });
+ return enginePromise;
+}
 async function runTrainingSimulation(){
  const button=$("runSimulation"),report=$("simulationReport");
  button.disabled=true;$("simulationState").textContent="Đang kiểm định…";
