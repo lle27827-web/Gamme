@@ -1,1 +1,36 @@
-const CACHE="chess-ai-shell-v11";const FILES=["./","./index.html","./style.css","./app.js","./manifest.webmanifest"];self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))));self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k))))));self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;e.respondWith(caches.match(e.request).then(hit=>hit||fetch(e.request).catch(()=>caches.match("./index.html"))))});
+const CACHE="chess-ai-shell-v12";
+const FILES=["./","./index.html","./style.css","./app.js","./manifest.webmanifest"];
+
+self.addEventListener("install",event=>{
+ event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting()));
+});
+
+self.addEventListener("activate",event=>{
+ event.waitUntil(
+  caches.keys()
+   .then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key))))
+   .then(()=>self.clients.claim())
+ );
+});
+
+self.addEventListener("fetch",event=>{
+ const request=event.request;
+ if(request.method!=="GET")return;
+ const url=new URL(request.url);
+ // Do not intercept model, WASM, engine or other cross-origin CDN requests.
+ if(url.origin!==self.location.origin)return;
+
+ event.respondWith(
+  fetch(request).then(response=>{
+   if(response&&response.ok){
+    const copy=response.clone();
+    caches.open(CACHE).then(cache=>cache.put(request,copy));
+   }
+   return response;
+  }).catch(()=>caches.match(request).then(cached=>{
+   if(cached)return cached;
+   if(request.mode==="navigate")return caches.match("./index.html");
+   return new Response("Tài nguyên chưa có trong bộ nhớ ngoại tuyến.",{status:503,headers:{"Content-Type":"text/plain; charset=utf-8"}});
+  }))
+ );
+});
