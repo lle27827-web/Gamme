@@ -159,7 +159,7 @@ function finishDualAnalysis(){
  const d=dualAnalysis;if(!d)return;const w=d.results.w,b=d.results.b;
  $("analysis").innerHTML="<div class='side-result'><h3>Trắng · nước tốt nhất</h3><div class='best'>"+(w?w.move:"Không có")+"</div><div class='eval'>"+(w?w.evaluation:"")+"</div></div><div class='side-result'><h3>Đen · nước tốt nhất</h3><div class='best'>"+(b?b.move:"Không có")+"</div><div class='eval'>"+(b?b.evaluation:"")+"</div></div>";
  $("engineState").textContent="Đã phân tích cả hai bên";lastResult=(w?w.move:"")+(b?" | "+b.move:"");
- lastSpeechText=buildFullSpokenAnalysis(w,b);
+ lastSpeechText=buildFullSpokenAnalysis(w,b);latestAnalysisResults={w,b};
  $("analyze").disabled=false;if(d.auto){notifyBestMove("Trắng: "+(w?w.move:"không có")+" · Đen: "+(b?b.move:"không có"));if($("autoRead").checked)speakText(lastSpeechText);}dualAnalysis=null;
 }
 $("recognizeBoard").onclick=async()=>{
@@ -358,7 +358,7 @@ $("speak").onclick=()=>{
  speakText(lastSpeechText||"Chưa có nội dung phân tích để đọc.");
 };
 
-let voiceRecognition=null,voiceListening=false,conversationHistory=[],lastSpokenSide="both";
+let voiceRecognition=null,voiceListening=false,conversationHistory=[],lastSpokenSide="both",latestAnalysisResults={};
 function addConversationMessage(role,message){
  const log=$("conversationLog");if(!log)return;
  const item=document.createElement("div");item.className="chat-message "+role;
@@ -367,7 +367,7 @@ function addConversationMessage(role,message){
  conversationHistory.push({role,message});if(conversationHistory.length>16)conversationHistory.shift();
 }
 function currentAnalysisAnswer(question){
- const q=question.toLowerCase(),d=dualAnalysis,results=d?d.results:{};
+ const q=question.toLowerCase(),results=dualAnalysis?dualAnalysis.results:latestAnalysisResults;
  const w=results.w,b=results.b;
  const hasW=!!w&&w.move&&w.move!=="Không có",hasB=!!b&&b.move&&b.move!=="Không có";
  if(!hasW&&!hasB)return "Tôi chưa có kết quả phân tích mới nhất. Hãy bật chia sẻ màn hình, để tôi nhận diện bàn cờ rõ ràng rồi hỏi lại nhé.";
@@ -412,5 +412,7 @@ function setupVoiceConversation(){
  send.onclick=()=>{handleVoiceQuestion(input.value);input.value="";};
  input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();send.click();}});
 }
-\ncheckScreenCaptureSupport();\nsetupVoiceConversation();
+
+checkScreenCaptureSupport();
+setupVoiceConversation();
 if("serviceWorker" in navigator)window.addEventListener("load",async()=>{try{pwaRegistration=await navigator.serviceWorker.register("./sw.js")}catch(e){console.warn("Service worker registration failed",e)}});
