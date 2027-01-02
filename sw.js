@@ -1,4 +1,4 @@
-const CACHE="chess-ai-shell-v19";
+const CACHE="chess-ai-shell-v20";
 const FILES=["./","./index.html","./style.css","./app.js","./manifest.webmanifest"];
 
 self.addEventListener("install",event=>{
