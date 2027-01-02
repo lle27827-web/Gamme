@@ -23,13 +23,19 @@
 <p class="hint">Ảnh bạn tải lên là ảnh tham chiếu ban đầu. AI đọc từng ô và loại quân, sau đó đối chiếu các khung hình chia sẻ màn hình để phát hiện nước đi mới. Không cần nhập quân hoặc chỉnh bàn cờ thủ công.</p>
 <div id="positionSummary" class="position-summary">Chưa có vị trí được nhận diện. Hãy tải ảnh bàn cờ trước.</div>
 </section>
+<section class="panel simulation-panel">
+<div class="section-head"><div><small>03 / MÔ PHỎNG VÀ KIỂM ĐỊNH</small><h2>Kiểm tra năng lực AI</h2></div><span id="simulationState" class="status">Chưa chạy kiểm thử</span></div>
+<p class="hint">Bộ mô phỏng tạo các thế cờ chuẩn, kiểm tra đủ 64 tọa độ và 12 loại quân, xác thực FEN/luật đi quân, tải mô hình nhận diện và khởi động Stockfish. Không hiển thị hay cho chỉnh sửa bàn cờ.</p>
+<div class="simulation-actions"><button id="runSimulation" class="primary">Chạy mô phỏng và kiểm định</button></div>
+<div id="simulationReport" class="simulation-report" role="status">Chưa có kết quả. Hãy chạy kiểm định trước khi sử dụng phân tích.</div>
+</section>
 <section class="panel">
-<div class="section-head"><div><small>03 / PHÂN TÍCH HAI BÊN</small><h2>Nước đi tốt nhất</h2></div><span id="engineState" class="status">Engine chưa chạy</span></div>
+<div class="section-head"><div><small>04 / PHÂN TÍCH HAI BÊN</small><h2>Nước đi tốt nhất</h2></div><span id="engineState" class="status">Engine chưa chạy</span></div>
 <div class="engine-controls"><label>Độ sâu<select id="depth"><option value="10">Nhanh · 10</option><option value="14" selected>Cân bằng · 14</option><option value="18">Sâu · 18</option></select></label><button id="analyze" class="primary">Phân tích thế cờ</button></div>
 <div id="analysis" class="analysis"><span class="muted">AI sẽ hiển thị nước đi tốt nhất và đánh giá riêng cho cả Trắng lẫn Đen.</span></div>
 <p class="hint">Engine chạy trên thiết bị của bạn. Lần đầu có thể cần tải engine từ CDN; tốc độ phụ thuộc thiết bị và trình duyệt.</p>
 </section>
-<section class="panel voice-panel"><div><small>04 / TRỢ NĂNG</small><h2>Đọc kết quả</h2><p class="sub">Đọc gợi ý bằng giọng nói tiếng Việt của thiết bị.</p></div><button id="speak" class="secondary">Đọc kết quả</button></section>
+<section class="panel voice-panel"><div><small>05 / TRỢ NĂNG</small><h2>Đọc kết quả</h2><p class="sub">Đọc gợi ý bằng giọng nói tiếng Việt của thiết bị.</p></div><button id="speak" class="secondary">Đọc kết quả</button></section>
 <footer>Chess AI Web · Bản thử nghiệm · Không gửi ảnh lên máy chủ</footer>
 </main>
 <script src="./app.js"></script>
